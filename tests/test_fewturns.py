@@ -167,3 +167,46 @@ def test_pptx_table_text(tmp_path):
         z.writestr("ppt/_rels/presentation.xml.rels", '<R><r Id="a" Target="slides/slide1.xml"/></R>')
         z.writestr("ppt/slides/slide1.xml", f'<p:sld {ns}><p:cSld><p:spTree><p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>{cell("Q1")}{cell("42")}</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>')
     assert ft.pptx_slides(f)[0][0] == "Q1 | 42"
+
+
+def test_trim_keeps_errors_before_a_long_tail():
+    assert "TypeError: boom" in ft.trim("\n".join(["noise"] * 2000 + ["TypeError: boom"] + ["noise"] * 2000 + ["x" * 400] * 20))
+
+
+def test_type_checkers_are_found_or_reported(tmp_path, monkeypatch):
+    b = tmp_path / ".venv/bin"; b.mkdir(parents=True)
+    (b / "mypy").write_text("#!/bin/sh\n"); (b / "mypy").chmod(0o755)
+    monkeypatch.setenv("PATH", "/nowhere")
+    conf = tmp_path / "pyproject.toml"; conf.write_text("[tool.mypy]\nstrict = true\n[tool.ruff]\n[tool.x]\nfiles = 1\n")
+    found, skipped = ft.find_checks(tmp_path)
+    assert [(c[0], c[1][1:]) for c in found] == [("mypy", ["."])] and "ruff (configured but not installed)" in skipped
+    conf.write_text('[tool.mypy]\nplugins = ["p"]\nfiles = ["src"]\n')
+    assert ft.find_checks(tmp_path)[0][0][1][1:] == []
+
+
+def test_null_scripts(tmp_path):
+    (tmp_path / "package.json").write_text('{"scripts": null}')
+    assert ft.find_checks(tmp_path) == ([], [])
+
+
+def test_killing_fewturns_kills_its_checks(tmp_path):
+    project(tmp_path, "import os, time\ndef test_a():\n    open('pid', 'w').write(str(os.getpid()))\n    time.sleep(60)\n")
+    p = subprocess.Popen([sys.executable, "-m", "fewturns", "code", str(tmp_path)], stdout=subprocess.DEVNULL)
+    pid = tmp_path / "pid"
+    for _ in range(100):
+        if pid.exists() and pid.read_text(): break
+        time.sleep(.1)
+    p.send_signal(signal.SIGTERM)
+    assert p.wait(5) == 128 + signal.SIGTERM
+    for _ in range(50):
+        try: os.kill(int(pid.read_text()), 0)
+        except ProcessLookupError: return
+        time.sleep(.1)
+    pytest.fail("the check is still running")
+
+
+def test_a_tests_folder_is_run_once(tmp_path):
+    for d in ("tests", "backend"): (tmp_path / d).mkdir(); (tmp_path / d / f"test_{d}.py").write_text("")
+    assert [c[0] for c in ft.find_checks(tmp_path)[0]] == ["pytest"]
+    (tmp_path / "backend/pytest.ini").write_text("[pytest]\n")
+    assert [c[0] for c in ft.find_checks(tmp_path)[0]] == ["pytest", "backend/pytest"]

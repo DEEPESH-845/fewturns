@@ -12,7 +12,7 @@ that cost in place. Taking fewer turns removes it.
 | | Usual turns | With fewturns |
 |---|---|---|
 | PDF, LaTeX, PPTX | compile, `pdfinfo`, `pdftoppm`, read page, read page... | `look`: one report plus images of **changed pages only**, flagged ones large and the rest as thumbnails |
-| Code | typecheck, lint, test, open the failing file | `fewturns code`: all of them together, with the failing source lines |
+| Code (npm scripts, tsc, pytest, ruff, mypy, pyright, Go, Cargo) | typecheck, lint, test, open the failing file | `fewturns code`: all of them together, with the failing source lines |
 
 - `look` checks every page for overfull lines, overlapping text and text off the page.
 - Pages it does not show are always listed. Ask for any page with `pages`.

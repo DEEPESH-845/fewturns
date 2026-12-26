@@ -18,6 +18,7 @@ SHEET = 1960          # API rejects >2000px images once a request holds more tha
 MAX_FULL, MAX_THUMB = 12, 40     # most pages per look at reading size, and as thumbnails
 LOG_CHARS = 5000
 KEEP = 86400           # seconds before logs and built files are deleted
+LIVE = set()           # process groups to kill if we are killed
 CACHE = Path(tempfile.gettempdir()) / f"fewturns-{os.getuid() if hasattr(os, 'getuid') else 'user'}"
 
 
@@ -345,25 +346,34 @@ def find_checks(root):
         tag = "" if d == root else d.name + "/"
         pkg = d / "package.json"
         if has(pkg):
-            try: scripts = json.loads(pkg.read_text()).get("scripts", {})
+            try: scripts = json.loads(pkg.read_text()).get("scripts") or {}
             except (ValueError, AttributeError): scripts = {}; skipped.append(f"{tag}package.json is not valid JSON")
             pm = "pnpm" if has(d / "pnpm-lock.yaml") else "yarn" if has(d / "yarn.lock") else "bun" if has(d / "bun.lock") or has(d / "bun.lockb") else "npm"
             for group in (("typecheck", "type-check", "tsc"), ("lint",), ("test",)):
                 name = next((s for s in group if s in scripts), None)
                 if not name: continue
-                if re.search(r"--(fix|write|watch|update)\b|no test specified", scripts[name]):
+                if re.search(r"--(fix|write|watch|update)\b|no test specified", str(scripts[name])):
                     skipped.append(f"{tag}{name} (`{scripts[name]}` edits files, watches or is a stub)"); continue
                 found.append((f"{tag}{name}", [pm, "run", name], d))
             if not any(s in scripts for s in ("typecheck", "type-check", "tsc")) and has(d / "tsconfig.json") and has(d / "node_modules/.bin/tsc"):
                 found.append((f"{tag}tsc", ["node_modules/.bin/tsc", "--noEmit", "--pretty", "false"], d))
-        conf = "".join((d / f).read_text(errors="replace") for f in ("pyproject.toml", "setup.cfg", "tox.ini") if has(d / f))
+        conf = "".join((d / f).read_text(errors="replace") for f in ("pyproject.toml", "setup.cfg", "tox.ini", "mypy.ini") if has(d / f))
         exe = next((str(b / "bin") for b in (d / ".venv", d / "venv", root / ".venv", root / "venv") if has(b / "bin")), "")
         def tool(t): return shutil.which(t, path=exe) or shutil.which(t)
-        if has(d / "pytest.ini") or "pytest" in conf or list(d.glob("tests/test_*.py")) or list(d.glob("test_*.py")):
-            py = tool("python") or sys.executable
+        # pytest at the root already collects child folders that have no pytest setup of their own
+        loose = not any(c[0] == "pytest" for c in found) and (list(d.glob("tests/test_*.py")) or list(d.glob("test_*.py")))
+        if has(d / "pytest.ini") or "pytest" in conf or loose:
+            # without a project venv, use whichever interpreter actually has pytest
+            pys = [p for p in ([shutil.which("python", path=exe)] if exe else [tool("python"), tool("python3"), sys.executable]) if p] or [sys.executable]
+            py = next((p for p in pys if len(pys) == 1 or not run([p, "-c", "import pytest"]).returncode), pys[0])
             found.append((f"{tag}pytest", [py, "-m", "pytest", "-q", "--tb=short", "--no-header"], d))
-        if (has(d / "ruff.toml") or "tool.ruff" in conf) and tool("ruff"):
-            found.append((f"{tag}ruff", [tool("ruff"), "check", "--output-format=concise", "."], d))
+        # "." would override the files a mypy section names itself
+        named = re.search(r"^\[(?:tool\.)?mypy\](?:(?!^\[).)*?^(?:files|packages|modules)\s*=", conf, re.M | re.S)
+        for name, wanted, args in (("ruff", has(d / "ruff.toml") or "tool.ruff" in conf, ["check", "--output-format=concise", "."]),
+                                   ("mypy", has(d / "mypy.ini") or re.search(r"^\[(tool\.)?mypy\]", conf, re.M), [] if named else ["."]),
+                                   ("pyright", has(d / "pyrightconfig.json") or "tool.pyright" in conf, [])):
+            if wanted and tool(name): found.append((f"{tag}{name}", [tool(name), *args], d))
+            elif wanted: skipped.append(f"{tag}{name} (configured but not installed)")
         if has(d / "go.mod"): found.append((f"{tag}go test", ["go", "test", "./..."], d))
         if has(d / "Cargo.toml"): found.append((f"{tag}cargo test", ["cargo", "test", "--quiet"], d))
     return found, skipped
@@ -376,7 +386,11 @@ def trim(text):
     lines, keep = text.splitlines(), set()
     for i, l in enumerate(lines):
         if re.search(r"error|fail|assert|exception|panic|✗|×|:\d+:\d+", l, re.I): keep |= {i - 1, i, i + 1, i + 2}
-    tail = set(range(max(0, len(lines) - 20), len(lines)))
+    tail, size = set(), 0
+    for i in reversed(range(max(0, len(lines) - 20), len(lines))):
+        size += len(lines[i][:300]) + 1
+        if size > LOG_CHARS // 2: break      # leave room for the errors
+        tail.add(i)
     out, last, size = [], -1, 0
     budget = LOG_CHARS - sum(len(lines[i][:300]) + 1 for i in tail)
     for i in sorted(k for k in keep | tail if 0 <= k < len(lines)):
@@ -416,22 +430,24 @@ def code(path=".", only=None, timeout=600):
     if not checks:
         raise Problem("no checks found" + (f" matching {', '.join(only)}" if only else "") + "".join(f"\nskipped {s}" for s in skipped))
     logs = workdir("logs-")
-    def one(c):
+    def one(i, c):
         label, cmd, cwd = c
-        log = logs / (re.sub(r"\W+", "-", label) + ".log"); t = time.time()
+        log = logs / (f"{i}-" + re.sub(r"\W+", "-", label) + ".log"); t = time.time()
         try:
             with open(log, "w") as f:
                 p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                                      env={**os.environ, "CI": "1", "NO_COLOR": "1"}, start_new_session=True)
+                LIVE.add(p.pid)
                 try: status = p.wait(timeout)
                 except BaseException as e:
                     os.killpg(p.pid, signal.SIGKILL); p.wait()
                     if not isinstance(e, subprocess.TimeoutExpired): raise
                     status = f"timed out after {timeout}s"
+                finally: LIVE.discard(p.pid)
         except OSError as e: status = f"could not start: {e}"
         return label, status, time.time() - t, log, cwd
     with ThreadPoolExecutor(min(3, len(checks))) as ex:
-        done = list(ex.map(one, checks))
+        done = list(ex.map(one, range(len(checks)), checks))
     out, failed = [], [d for d in done if d[1] != 0]
     for label, status, secs, log, _ in done:
         text = log.read_text(errors="replace")
@@ -490,6 +506,14 @@ def serve(stdin=None, stdout=None):
         stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"], **reply}) + "\n"); stdout.flush()
 
 
+def stop(sig, _):
+    """Checks run in their own process groups, so they outlive us unless we kill them."""
+    for pid in list(LIVE):
+        try: os.killpg(pid, signal.SIGKILL)
+        except ProcessLookupError: pass
+    os._exit(128 + sig)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="fewturns", description="Finish the edit, build, check, look loop in one agent turn.")
     ap.add_argument("--version", action="version", version=__version__)
@@ -502,6 +526,7 @@ def main(argv=None):
     try:
         if o.cmd == "mcp": serve(); return 0
         if o.cmd == "code":
+            for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP): signal.signal(s, stop)
             text, ok = code(o.path, o.only, o.timeout); print(text); return 0 if ok else 1
         text, images = look(o.path, o.pages); print(text)
         out = workdir("look-") if images else None
