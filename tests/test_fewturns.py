@@ -1,4 +1,4 @@
-import io, json, shutil, sys, zipfile
+import io, json, os, shutil, signal, subprocess, sys, time, zipfile
 import pytest
 import fewturns as ft
 
@@ -107,7 +107,7 @@ def test_trim_keeps_errors_and_the_end():
 def test_mcp_protocol(tmp_path):
     msgs = [{"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}, {"method": "notifications/initialized"},
             {"id": 2, "method": "tools/list"}, {"id": 3, "method": "tools/call", "params": {"name": "look", "arguments": {"path": str(tmp_path / "no.pdf")}}},
-            {"id": 4, "method": "nope"}]
+            {"id": 4, "method": "nope", "params": [1]}]
     out = io.StringIO(); ft.serve(io.StringIO("\n".join(map(json.dumps, msgs)) + "\nnot json\n"), out)
     r = [json.loads(l) for l in out.getvalue().splitlines()]
     assert [m["id"] for m in r] == [1, 2, 3, 4] and r[1]["result"]["tools"][0]["name"] == "look"
@@ -116,7 +116,7 @@ def test_mcp_protocol(tmp_path):
 
 @needs_tex
 def test_server_process_returns_images_then_only_changes(tmp_path):
-    import base64, subprocess
+    import base64
     f = tex(tmp_path, "one", "two")
     p = subprocess.Popen([sys.executable, "-m", "fewturns", "mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     def call():
@@ -135,3 +135,35 @@ def test_flagged_pages_are_large_and_the_rest_small(tmp_path):
     f = tex(tmp_path, "a", "b", r"\noindent\hspace*{420pt}\mbox{this runs off the page}", "d", "e")
     text, images = ft.look(f)
     assert "Showing 3 at reading size" in text and "Showing 1-2,4-5 as thumbnails" in text and len(images) == 2
+
+
+@needs_tex
+@pytest.mark.skipif(not shutil.which("bibtex"), reason="needs bibtex")
+def test_bibliography_and_included_chapters(tmp_path):
+    (tmp_path / "ch").mkdir(); (tmp_path / "ch/one.tex").write_text(r"See \cite{k}.")
+    (tmp_path / "r.bib").write_text("@book{k,author={Ann Lee},title={T},year={2020},publisher={P}}")
+    f = tex(tmp_path, r"\include{ch/one}\bibliographystyle{plain}\bibliography{r}")
+    pdf, notes = ft.compile_tex(f)
+    words = [w[4] for page in ft.pdf_words(pdf) for w in page[2]]
+    assert not notes and "[1]." in words and "Lee." in words
+    assert sorted(p.name for p in tmp_path.rglob("*") if p.is_file()) == ["d.tex", "one.tex", "r.bib"]
+    (tmp_path / "r.bib").unlink()
+    assert any("bibtex reported errors" in n and "r.bib" in n for n in ft.compile_tex(f)[1])
+
+
+def test_old_work_files_are_deleted(tmp_path, monkeypatch):
+    monkeypatch.setattr(ft, "CACHE", tmp_path / "c")
+    old, new = ft.workdir("a-"), ft.workdir("b-")
+    os.utime(old, (0, 0)); ft.workdir("c-")
+    assert not old.exists() and new.exists()
+
+
+def test_pptx_table_text(tmp_path):
+    ns = " ".join(f'xmlns:{k}="{v}"' for k, v in ft.NS.items())
+    cell = lambda t: f"<a:tc><a:txBody><a:p><a:r><a:t>{t}</a:t></a:r></a:p></a:txBody></a:tc>"
+    f = tmp_path / "d.pptx"
+    with zipfile.ZipFile(f, "w") as z:
+        z.writestr("ppt/presentation.xml", f'<p:presentation {ns}><p:sldIdLst><p:sldId id="1" r:id="a"/></p:sldIdLst><p:sldSz cx="1000" cy="500"/></p:presentation>')
+        z.writestr("ppt/_rels/presentation.xml.rels", '<R><r Id="a" Target="slides/slide1.xml"/></R>')
+        z.writestr("ppt/slides/slide1.xml", f'<p:sld {ns}><p:cSld><p:spTree><p:graphicFrame><a:graphic><a:graphicData><a:tbl><a:tr>{cell("Q1")}{cell("42")}</a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>')
+    assert ft.pptx_slides(f)[0][0] == "Q1 | 42"

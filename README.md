@@ -21,7 +21,7 @@ that cost in place. Taking fewer turns removes it.
 ## Install
 
 Needs Python 3.10+ and [poppler](https://poppler.freedesktop.org/) (`brew install poppler`).
-LaTeX needs a TeX engine. Rendering PPTX needs LibreOffice; without it you get
+LaTeX needs a TeX engine, plus `bibtex` or `biber` if the document has a bibliography. Rendering PPTX needs LibreOffice; without it you get
 slide text and structural checks, clearly marked as not rendered.
 
 ```bash
@@ -70,7 +70,10 @@ uv venv && uv pip install -e . pytest ruff
 - LaTeX is compiled with shell escape off, in a temp folder. Your PDF is never overwritten.
 - `code` runs your project's own scripts, so use it only on projects you trust. It skips
   scripts containing `--fix`, `--write` or `--watch`.
-- No network calls and no telemetry.
+- No telemetry, and fewturns itself makes no network calls. The tools it runs might: Tectonic
+  downloads missing LaTeX packages.
+- Built files and logs stay in a private temp folder and are deleted once they are a day old,
+  the next time fewturns runs.
 
 ## Limits
 

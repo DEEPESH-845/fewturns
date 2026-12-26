@@ -17,6 +17,7 @@ __version__ = "0.1.0"
 SHEET = 1960          # API rejects >2000px images once a request holds more than 20
 MAX_FULL, MAX_THUMB = 12, 40     # most pages per look at reading size, and as thumbnails
 LOG_CHARS = 5000
+KEEP = 86400           # seconds before logs and built files are deleted
 CACHE = Path(tempfile.gettempdir()) / f"fewturns-{os.getuid() if hasattr(os, 'getuid') else 'user'}"
 
 
@@ -28,6 +29,10 @@ def workdir(prefix):
     CACHE.mkdir(mode=0o700, exist_ok=True)
     if CACHE.is_symlink() or (hasattr(os, "getuid") and CACHE.stat().st_uid != os.getuid()):
         raise Problem(f"refusing to use {CACHE}: it belongs to another user")
+    for old in CACHE.iterdir():        # renders of private documents should not pile up
+        try:
+            if time.time() - old.stat().st_mtime > KEEP: shutil.rmtree(old, ignore_errors=True)
+        except FileNotFoundError: pass
     return Path(tempfile.mkdtemp(prefix=prefix, dir=CACHE))
 
 
@@ -55,22 +60,47 @@ def compile_tex(src):
         cmd = ["tectonic", "--untrusted", "--keep-logs", "-o", str(out), src.name]
     else:
         raise Problem(f"no LaTeX engine found (wanted {engine} or tectonic)")
-    log = ""
-    for _ in range(3 if cmd[0] != "tectonic" else 1):
-        p = run(cmd, cwd=src.parent)
+    for d in re.findall(r"\\include\s*\{([^}]+)/[^/}]+\}", text):
+        if (out / d).resolve().is_relative_to(out.resolve()): (out / d).mkdir(parents=True, exist_ok=True)
+    # unwrapped log lines, and permission for bibtex to write into the private directory
+    env = {**os.environ, "max_print_line": "10000", "TEXMFOUTPUT": str(out)}
+    log, bib = "", []
+    for turn in range(4 if cmd[0] != "tectonic" else 1):
+        p = run(cmd, cwd=src.parent, env=env)
         f = out / (src.stem + ".log")
         log = f.read_text(errors="replace") if f.exists() else p.stdout + p.stderr
-        if p.returncode or not re.search(r"Rerun to get|Rerun LaTeX|No file .*\.(toc|aux|out)", log):
+        cited = turn == 0 and cmd[0] != "tectonic" and not p.returncode and bibliography(src, out, env, bib)
+        if p.returncode or not (cited or re.search(r"Rerun to get|Rerun LaTeX|No file .*\.(toc|aux|out|nav)", log)):
             break
     pdf = out / (src.stem + ".pdf")
     if p.returncode or not pdf.exists():
         errs = re.findall(r"^(?:.+?:\d+: .*|! .*|l\.\d+ .*|error: .*)$", log + "\n" + p.stderr, re.M)
         raise Problem("LaTeX failed:\n" + "\n".join(list(dict.fromkeys(errs))[:15] or [log[-1500:]]))
-    notes = [f"overfull line, {float(a):.0f}pt too wide, source line {b}"
+    notes = bib + [f"overfull line, {float(a):.0f}pt too wide, source line {b}"
              for a, b in re.findall(r"Overfull \\hbox \(([\d.]+)pt too wide\).*?lines? (\d+)", log) if float(a) > 3]
     notes += sorted(set(re.findall(r"LaTeX Warning: ((?:Reference|Citation) .*?undefined)", log)))
     notes += sorted(set(re.findall(r"Missing character: (There is no .*?)!", log)))
     return pdf, notes
+
+
+def bibliography(src, out, env, notes):
+    """Run biber or bibtex if the first pass asked for one; true if LaTeX must run again."""
+    aux = out / (src.stem + ".aux")
+    if (out / (src.stem + ".bcf")).exists():
+        cmd = ["biber", "--output-directory", str(out), src.stem]
+    elif aux.exists() and "\\bibdata" in aux.read_text(errors="replace"):
+        cmd = ["bibtex", str(out / src.stem)]
+    else:
+        return False
+    if not shutil.which(cmd[0]):
+        notes.append(f"bibliography not built: {cmd[0]} is not installed"); return False
+    p = run(cmd, cwd=src.parent, env=env)
+    if p.returncode:
+        errs = re.findall(r"^(?:I couldn't|I found no|ERROR|.*---line \d+).*$", p.stdout + p.stderr, re.M)
+        notes.append(f"{cmd[0]} reported errors: " + "; ".join(errs[:4] or [(p.stdout + p.stderr).strip()[-300:]]))
+        if p.returncode > 1 and (src.parent / (src.stem + ".bbl")).exists():
+            (out / (src.stem + ".bbl")).unlink(missing_ok=True)      # it would hide the one shipped beside the source
+    return True
 
 
 def pdf_words(pdf):
@@ -149,6 +179,7 @@ def sheets(pdf, sizes, pages, thumb=False):
         return n, im
     with ThreadPoolExecutor(4) as ex:
         ims = list(ex.map(one, pages))
+    shutil.rmtree(tmp, ignore_errors=True)
     while ims:
         lines, y = [], 8
         while ims:
@@ -199,6 +230,8 @@ def pptx_slides(path):
                     small = [int(r.get("sz")) for r in sp.iterfind(".//a:rPr[@sz]", NS) if int(r.get("sz")) < 900]
                     if small and body.strip():
                         flags.append(f"{min(small) / 100:g}pt text: {body[:30]!r}")
+                for tr in root.iterfind(".//a:tbl/a:tr", NS):
+                    text.append(" | ".join("".join(t.text or "" for t in tc.iterfind(".//a:t", NS)) for tc in tr.iterfind("a:tc", NS)))
                 # direct children only: shapes in groups use the group's own coordinates
                 for sp in root.iterfind("p:cSld/p:spTree/*", NS):
                     x = sp.find("p:spPr/a:xfrm", NS)
@@ -256,7 +289,9 @@ def look(path, pages=None, seen=None):
             if boxes: head.append(f"boxes extend past the edge on slides {ranges(boxes)} (their text may still fit)")
             return "\n".join(head + [f"--- slide {n}\n{slides[n - 1][0]}" for n in want])[:20000], []
         out = workdir("pptx-")
-        run([office, "--headless", f"-env:UserInstallation=file://{out}/profile", "--convert-to", "pdf", "--outdir", str(out), str(src)], 180)
+        # hidden slides are dropped by default, which would shift every later page number
+        to = 'pdf:impress_pdf_Export:{"ExportHiddenSlides":{"type":"boolean","value":"true"}}'
+        run([office, "--headless", f"-env:UserInstallation=file://{out}/profile", "--convert-to", to, "--outdir", str(out), str(src)], 180)
         pdf = out / (src.stem + ".pdf")
         # the rendered text positions checked below are better evidence than box sizes
         flags = {n: k for n, f in flags.items() if (k := [x for x in f if not x.startswith("box ")])}
@@ -273,6 +308,7 @@ def look(path, pages=None, seen=None):
         if found: flags.setdefault(n, []).extend(found)
     files = render(pdf, count)
     digest = {n: hashlib.sha256(f.read_bytes()).hexdigest() for n, f in files.items()}
+    shutil.rmtree(files[1].parent, ignore_errors=True)
     known = (seen or {}).get(str(src), set())
     changed = [n for n in range(1, count + 1) if digest[n] not in known]
     want = parse_pages(pages, count) if pages else changed
@@ -434,7 +470,8 @@ def serve(stdin=None, stdout=None):
         try: msg = json.loads(line)
         except ValueError: continue
         if not isinstance(msg, dict) or "id" not in msg or "method" not in msg: continue
-        method, params, reply = msg["method"], msg.get("params") or {}, {}
+        method, params, reply = msg["method"], msg.get("params"), {}
+        if not isinstance(params, dict): params = {}
         if method == "initialize":
             reply["result"] = {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
                                "serverInfo": {"name": "fewturns", "version": __version__}}
