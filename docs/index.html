@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>fewturns</title>
+<meta name="claude:search" content="Landing page for fewturns, an open source tool that lets coding agents build, check and look at their work in one turn. An illustrated alpine dawn shows a post van climbing hairpin bends while a red cable car glides straight to the lodge. Covers what the tool does, small benchmark results, install commands, safety and limits.">
+<meta name="description" content="fewturns lets a coding agent build, check and look at its work in one turn, instead of re-sending the whole conversation for every step.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Jost:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light;--ink:#14203c;--soft:#4d587a;--rose:#f8dfd5;--glow:#f0ae97;--red:#dd3a25;--line:#14203c26}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 "Instrument Sans","Helvetica Neue",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,.big{font-family:Jost,Futura,"Century Gothic",sans-serif;font-weight:500;letter-spacing:-.035em;margin:0;text-wrap:balance}
+h1{font-size:clamp(42px,5.1vw,84px);line-height:.98}h2{font-size:clamp(36px,4.6vw,66px);line-height:1.02}
+h3{font:500 22px/1.25 Jost,Futura,sans-serif;letter-spacing:-.01em;margin:0 0 8px}
+p{margin:0;max-width:58ch;text-wrap:pretty}a{color:inherit;text-underline-offset:4px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,monospace;font-variant-ligatures:none}code{font-size:.9em;overflow-wrap:anywhere}
+:focus-visible{outline:2px solid var(--red);outline-offset:4px}
+.in{max-width:1328px;margin:auto;padding:clamp(80px,11vw,160px) clamp(24px,4vw,56px)}
+.txt{display:grid;gap:22px}.txt p,.soft{color:var(--soft)}
+.split{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:32px clamp(40px,7vw,112px);align-items:end}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border:0;border-radius:99px;background:var(--ink);color:#fff;font:500 16px "Instrument Sans",sans-serif;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.btn:hover{background:var(--red)}.btn:active{transform:scale(.98)}
+
+.hero{position:relative;height:max(640px,54vw);overflow:hidden;background:linear-gradient(#a9c0da,#dccfd6 34%,#f7d3c2 58%,#fbe3d3 74%)}
+nav{position:relative;z-index:3;max-width:1328px;margin:auto;padding:20px clamp(24px,4vw,56px);display:flex;gap:32px;align-items:center}
+nav a{display:flex;align-items:center;min-height:44px;font-size:16px;font-weight:500;text-decoration:none}nav a:hover{text-decoration:underline}
+nav .logo{font:500 25px Jost,Futura,sans-serif;letter-spacing:-.03em;margin-right:auto}
+.pitch{position:relative;z-index:2;max-width:1328px;margin:auto;padding:clamp(16px,3.4vw,72px) clamp(24px,4vw,56px)}
+.pitch>*{max-width:min(42vw,650px)}.pitch p{font-size:clamp(17px,1.35vw,21px);max-width:min(33vw,440px);margin:26px 0 32px}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:.32;mix-blend-mode:soft-light;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E")}
+.sign circle{fill:#fff;transition:fill .3s}.sign text{font:500 15px Jost,Futura,sans-serif;fill:var(--ink);text-anchor:middle;transition:fill .3s}
+.sign.on circle{fill:var(--ink)}.sign.on text{fill:#fff}
+
+.board{background:#0f1a33;color:#fff;position:relative;margin-top:-2px}
+.board .in{padding-block:40px;display:grid;grid-template-columns:minmax(0,2.5fr) minmax(0,1fr) auto;gap:32px 56px;align-items:center}
+.board h2{font:500 16px "Instrument Sans",sans-serif;letter-spacing:0;color:#b9c3de}
+.board ol{list-style:none;margin:16px 0 0;padding:0;display:flex}
+.board li{flex:1;position:relative;padding-top:24px;font:400 14px/1.4 "JetBrains Mono",monospace;font-variant-ligatures:none;color:#b9c3de}
+.board li::before{content:"";position:absolute;top:5px;left:0;right:0;height:1px;background:#56648c}
+.board li::after{content:"";position:absolute;top:0;left:0;width:11px;height:11px;border-radius:50%;background:#0f1a33;box-shadow:inset 0 0 0 1.5px #8391b9;transition:background .3s,box-shadow .3s}
+.board li.on{color:#fff}.board li.on::after{background:var(--glow);box-shadow:none}.board .one li::after{background:var(--red)}
+.board .btn{background:none;box-shadow:inset 0 0 0 1px #8391b9}.board .btn:hover{background:#fff;color:var(--ink)}
+
+.big{font-size:clamp(80px,24vw,345px);line-height:.8;letter-spacing:-.065em;margin:0 0 clamp(40px,6vw,88px) -.05em;white-space:nowrap}
+.vans{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:20px 6px;margin-top:clamp(56px,7vw,104px);padding-bottom:12px;border-bottom:1px solid var(--line)}.vans svg{width:100%;display:block}
+.cap{margin-top:16px;font-size:15px;color:var(--soft)}
+
+.look{background:var(--rose)}
+.pages{display:flex;align-items:flex-end;gap:clamp(3px,.7vw,10px);margin-top:clamp(56px,7vw,104px)}
+.pg{flex:1;aspect-ratio:.72;border-radius:2px;background:#ffffff70;display:grid;place-items:center;font:400 clamp(13px,1.2vw,16px) Jost,sans-serif;color:#6d5663}
+.pg.see{flex:1.9;background:#fff;box-shadow:0 1px 2px #6b2f1f1f,0 14px 32px -10px #6b2f1f4d}.pg.flag{flex:5.4;box-shadow:0 2px 4px #6b2f1f1f,0 40px 70px -24px #6b2f1f80;margin-inline:clamp(4px,1vw,14px) clamp(12px,3.4vw,48px)}
+.pg svg{width:100%;height:100%;display:block;overflow:visible}
+
+.code{background:#0f1a33;color:#fff}.code .txt p{color:#b9c3de}
+.code .split{align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+.term{margin:0;padding:clamp(20px,3vw,40px);border-radius:14px;background:#19274a;color:#d5dcf0;font-size:14px;line-height:1.75;overflow-x:auto;box-shadow:inset 0 1px #ffffff1f,0 50px 90px -40px #000}
+.term b{color:#ff9b88;font-weight:500}.term i{font-style:normal;color:#f3c1ae}
+
+.test{background:var(--glow)}.test p,.test .cap{color:#3a2a3d}
+.bars{display:grid;gap:28px}.bars div div{height:3px;background:var(--ink);margin-top:6px}
+.bars strong{display:flex;justify-content:space-between;align-items:end;font-weight:500}.bars b{font:500 clamp(56px,6vw,88px)/.85 Jost,sans-serif;letter-spacing:-.05em}
+.bars .us strong{width:75.8%}.bars .us div{width:75.8%;background:#b32413}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px clamp(32px,5vw,80px)}.test .facts{margin-top:clamp(64px,8vw,120px)}
+
+.steps{list-style:none;margin:clamp(40px,5vw,72px) 0 0;padding:0}
+.steps li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.9fr);gap:20px clamp(40px,6vw,96px);padding:36px 0;border-top:1px solid var(--line)}
+.steps p{color:var(--soft)}
+.cmd{display:flex;align-items:start;gap:16px;background:var(--rose);border-radius:14px;padding:14px 14px 14px 24px}
+.cmd pre{margin:0;flex:1;padding:10px 0;font-size:14.5px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd .btn{min-height:44px;padding:0 20px;flex:none}
+
+footer{position:relative;overflow:hidden;color:#fff;background:linear-gradient(#0f1a33,#26345f 55%,#6b5f86 85%)}
+footer .in{padding-bottom:clamp(300px,33vw,520px);position:relative;z-index:1}
+footer ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;color:#c9d1e8}
+.dusk{position:absolute;left:0;bottom:0;width:100%;height:clamp(280px,30vw,480px)}
+.end{position:absolute;z-index:1;inset:auto 0 0;display:flex;flex-wrap:wrap;gap:0 32px;align-items:center;max-width:1328px;margin:auto;padding:20px clamp(24px,4vw,56px)}.end a{padding-block:12px}.end strong{font:500 25px Jost,sans-serif;letter-spacing:-.03em;margin-right:auto}
+
+@media(max-width:860px){
+.split,.code .split,.facts,.steps li{grid-template-columns:minmax(0,1fr)}
+.hero{height:auto;display:flex;flex-direction:column}nav,.pitch{width:100%}.pitch{padding-top:12px}.pitch>*,.pitch p{max-width:560px}.pitch p{margin:20px 0 26px}
+.scene{order:3;flex:none;position:relative;display:block;inset:auto;width:200vw;height:112.5vw;margin:-13vw 0 0 -80vw}
+.sign text{font-size:19px}
+.board .in{grid-template-columns:minmax(0,1fr)}.board .btn{justify-self:start}
+}
+@media(max-width:560px){.vans{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 14px}nav a:not(.logo,.gh){display:none}.board ol:not(.one){display:grid;gap:0}.board ol:not(.one) li{padding:6px 0 6px 28px}.board ol:not(.one) li::before{top:0;bottom:0;left:5px;right:auto;width:1px;height:auto}.board ol:not(.one) li::after{top:11px}.pg:not(.see){font-size:0}.cmd{flex-direction:column;padding:16px 20px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="van"><path d="M-28-7v-17q0-6 6-6h30q6 0 9 4l8 10q3 3 3 7v2z" fill="#f2bd3f"/><path d="M-28-13h56v7h-56z" fill="#c98e22"/><path d="M8-26h1q3 0 5 2l6 7H8zM-23-26h12v9h-12zM-8-26H5v9H-8z" fill="#1d2b50"/><g fill="#14203c"><circle cx="-15" cy="-5" r="5.6"/><circle cx="15" cy="-5" r="5.6"/></g><g fill="#e9dcd6"><circle cx="-15" cy="-5" r="2"/><circle cx="15" cy="-5" r="2"/></g></g>
+<g id="box"><path d="M-10-12h20V0h-20z" fill="#b97a50"/><path d="M4-12h6V0H4z" fill="#9b6040"/><path d="M-3-12h3V0h-3z" fill="#f3d9c4"/></g>
+<linearGradient id="lit" x1="0" y1="165" x2="0" y2="860" gradientUnits="userSpaceOnUse"><stop stop-color="#fff3ea"/><stop offset=".16" stop-color="#fbc9b0"/><stop offset=".36" stop-color="#d98f8c"/><stop offset=".62" stop-color="#84719a"/><stop offset="1" stop-color="#3f4f7f"/></linearGradient>
+<linearGradient id="dim" x1="0" y1="165" x2="0" y2="860" gradientUnits="userSpaceOnUse"><stop stop-color="#8e93bd"/><stop offset=".3" stop-color="#5b659b"/><stop offset=".7" stop-color="#35437a"/><stop offset="1" stop-color="#24315d"/></linearGradient>
+<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fbe3d3" stop-opacity="0"/><stop offset="1" stop-color="#fbe3d3" stop-opacity=".75"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#fff6e6"/><stop offset=".25" stop-color="#ffe9cf" stop-opacity=".75"/><stop offset="1" stop-color="#ffdcc0" stop-opacity="0"/></radialGradient>
+<filter id="blur" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="22 9"/></filter>
+</defs></svg>
+
+<header class="hero" id="top">
+<svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A mountain at dawn. A yellow post van loaded with parcels climbs a road with five hairpin bends. A red cable car glides straight to the same lodge.">
+<circle cx="640" cy="560" r="430" fill="url(#sun)"/>
+<g id="ranges"></g><g id="massif"></g>
+<g filter="url(#blur)" fill="#fbe3d3"><ellipse cx="560" cy="742" rx="300" ry="20" opacity=".6"/><ellipse cx="1390" cy="640" rx="210" ry="15" opacity=".35"/></g>
+<g id="roadway"></g>
+<path id="road" d="M430 832C700 812 960 774 1135 752C1188 745 1188 711 1135 708L865 676C820 670 820 639 865 634L1095 608C1138 602 1138 575 1095 572L930 551C892 546 892 521 930 517L1048 501C1078 496 1078 475 1048 472L1012 458" fill="none"/>
+<g id="signs"></g>
+<path id="wire" d="M1400 706Q1200 556 1040 412" fill="none" stroke="#14203c" stroke-width="2"/>
+<g transform="translate(1008 460)"><path d="M-40 0v-20h72V0z" fill="#33283f"/><path d="M-50-17-6-48 42-17z" fill="#1b1f3a"/><path d="M-50-17-6-48l5 3-39 28z" fill="#fff0e6"/><path d="M-32-14h12v9h-12zM-14-14H-2v9h-12zM4-14h12v9H4zM-11-31h10v9h-10z" fill="#ffd9a0"/><path d="M32 0v-49" stroke="#14203c" stroke-width="4"/></g>
+<g id="mover"><use href="#van"/><g id="stack"></g></g>
+<g id="car"><path d="M0 0v17" stroke="#14203c" stroke-width="2.5"/><circle r="3.6" fill="#14203c"/><rect x="-24" y="16" width="48" height="36" rx="9" fill="#dd3a25"/><path d="M-24 41h48v2q0 9-9 9h-30q-9 0-9-9z" fill="#a92514"/><path d="M-19 22H-2v14h-17zM2 22h17v14H2z" fill="#ffe9da"/></g>
+<g transform="translate(1400 790)"><path d="M0-34v-52" stroke="#14203c" stroke-width="5"/><path d="M-52 80v-118H56V80z" fill="#33283f"/><path d="M-68-34 2-78 74-34z" fill="#1b1f3a"/><path d="M-68-34 2-78l7 4-62 40z" fill="#fff0e6"/><path d="M-38-22h26v18h-26zM-2-22h26v18H-2z" fill="#ffd9a0"/></g>
+<g id="trees"></g>
+</svg>
+<div class="grain"></div>
+<nav aria-label="Main"><a class="logo" href="#top">fewturns</a><a href="#what">What it does</a><a href="#test">Test results</a><a href="#install">Install</a><a class="gh" href="https://github.com/DEEPESH-845/fewturns">GitHub</a></nav>
+<div class="pitch">
+<h1>Your coding agent is taking the long road up</h1>
+<p>At every turn it hauls the whole conversation along again. fewturns is the cable car: build, check and look, all in one turn.</p>
+<a class="btn" href="#install">Install fewturns</a>
+</div>
+</header>
+<div class="board"><div class="in">
+<div><h2>By road, checking one document takes five turns</h2><ol id="cmds"><li>compile</li><li>pdfinfo</li><li>pdftoppm</li><li>read page</li><li>read page</li></ol></div>
+<div><h2>By cable car, one</h2><ol class="one"><li class="on">look</li></ol></div>
+<button class="btn" id="again">Replay the climb</button>
+</div></div>
+
+<main>
+<section><div class="in">
+<div class="big">238,000</div>
+<div class="split"><h2>tokens, hauled up again on every trip</h2>
+<div class="txt"><p>Every turn re-sends the conversation from the start. In one developer’s 30 days of Claude Code, 76% of 4,456 requests made a single tool call, and each re-sent about this much.</p><p>Shortening a command’s output makes the parcel smaller. It doesn’t cancel the trip.</p></div></div>
+<div class="vans" id="vans" role="img" aria-label="25 vans. 19 carry one parcel, 6 carry several."></div>
+<p class="cap">Nineteen trips in 25 went out for a single parcel.</p>
+</div></section>
+
+<section class="look" id="what"><div class="in">
+<div class="split"><h2>See only the pages that changed</h2>
+<div class="txt"><p><code>look</code> takes a PDF, LaTeX or PowerPoint file, builds it if needed, checks every page, and hands your agent one report with pictures.</p><p>Pages with lines too wide, overlapping text or text off the page come back large. Other changed pages come back as thumbnails. The rest are listed by number, ready if your agent asks.</p></div></div>
+<div class="pages" id="pages"></div>
+<p class="cap" style="margin-top:32px">Illustration: a 12-page paper after an edit. Pages 4, 5 and 9 changed, and page 9 has a line that runs off the page.</p>
+</div></section>
+
+<section class="code"><div class="in split">
+<div class="txt"><h2>Run every check in one go</h2>
+<p><code>fewturns code</code> finds your project’s type checks, linters and tests and runs them together. Failures arrive with the source lines that caused them, so there’s no extra trip to open the file.</p>
+<p>It works with npm scripts, tsc, pytest, ruff, mypy, pyright, Go and Cargo.</p></div>
+<div><pre class="term" tabindex="0" aria-label="Example output of fewturns code">$ fewturns code
+<b>FAIL</b> pytest (0.1s, exit 1)
+<b>FAIL</b> ruff (0.0s, exit 1)
+
+<i>=== pytest</i>
+test_cart.py:5: in test_total
+    assert total([2, 3]) == 5
+E   assert 4 == 5
+E    +  where 4 = total([2, 3])
+
+<i>=== ruff</i>
+test_cart.py:1:8: F401 `os` imported but unused
+--- test_cart.py
+    1&gt; import os
+    2  from cart import total</pre><p class="cap" style="color:#b9c3de">Real output from a two-file demo project, trimmed to fit.</p></div>
+</div></section>
+
+<section class="test" id="test"><div class="in">
+<div class="split"><div class="txt"><h2>About 12% cheaper per task, in a small test</h2>
+<p>We gave Claude Code six tasks, three LaTeX and three code, and ran each twice with fewturns and twice without. Every run passed.</p></div>
+<div class="bars"><div><strong>Requests without fewturns <b>62</b></strong><div></div></div><div class="us"><strong>Requests with fewturns <b>47</b></strong><div></div></div></div></div>
+<div class="facts">
+<div><h3>The first version cost more</h3><p>It was 22% more expensive, because it sent every page at full size and some runs paid for a cold cache. We fixed both and reran the same tasks.</p></div>
+<div><h3>It’s a small sample</h3><p>Two runs per task isn’t many, and the rerun isn’t independent proof. One of the six tasks still cost more with fewturns.</p></div>
+<div><h3>Some things are untested</h3><p>PDF-only and PowerPoint tasks weren’t measured. We expect longer conversations to save more, but that’s a calculation.</p></div>
+</div></div></section>
+
+<section id="install"><div class="in"><h2>Install it in three steps</h2>
+<ol class="steps">
+<li><div><h3>Get the tool</h3><p>You need Python 3.10 or later, <a href="https://docs.astral.sh/uv/">uv</a> and poppler, on macOS or Linux. Without Homebrew, install poppler from your package manager.</p></div><div class="cmd"><pre>brew install poppler
+uv tool install git+https://github.com/DEEPESH-845/fewturns</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Connect Claude Code</h3><p>This gives it the <code>look</code> tool in every project.</p></div><div class="cmd"><pre>claude mcp add --scope user fewturns -- fewturns mcp</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Tell it when to use it</h3><p>Add these lines to your <code>CLAUDE.md</code>.</p></div><div class="cmd"><pre>View PDF, LaTeX and PPTX files with the fewturns `look` tool.
+After code edits run `fewturns code` once instead of separate typecheck, lint and test commands.
+Make independent reads in one turn.</pre><button class="btn">Copy</button></div></li>
+</ol>
+</div></section>
+</main>
+
+<footer><div class="in"><div class="facts">
+<div><h3>What stays safe</h3><ul><li>Your PDF is never overwritten. LaTeX builds in a temp folder with shell escape off.</li><li>fewturns has no telemetry and makes no network calls. Tools it runs might.</li></ul></div>
+<div><h3>What to watch for</h3><ul><li><code>fewturns code</code> runs your project’s own scripts, so use it only on projects you trust.</li><li>It can’t spot clipped images or poor contrast.</li></ul></div>
+<div><h3>What else you may need</h3><ul><li>LaTeX files need a TeX engine.</li><li>PowerPoint pictures need LibreOffice. Without it you get the text and structure checks only.</li></ul></div>
+</div></div>
+<svg class="dusk" viewBox="0 0 1600 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g id="night"></g></svg><div class="grain"></div>
+<div class="end"><strong>fewturns</strong><span>MIT licensed</span><a href="https://github.com/DEEPESH-845/fewturns">Read the source on GitHub</a></div></footer>
+
+<script>
+{
+const $=i=>document.getElementById(i),boxes=n=>Array.from({length:n},(_,i)=>`<use href="#box" x="${i%2?1:-2}" y="${-30-12*i}"/>`).join('');
+
+// scenery: coarse outlines roughened with seeded noise, so it is identical on every visit
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+const rough=(pts,k=.16,min=9)=>pts.flatMap((a,i)=>{const b=pts[i+1];if(!b)return[a];
+  const split=(a,b)=>{const d=Math.hypot(b[0]-a[0],b[1]-a[1]);if(d<min)return[a];const r=(rnd()-.5)*d*k,m=[(a[0]+b[0])/2-(b[1]-a[1])/d*r,(a[1]+b[1])/2+(b[0]-a[0])/d*r];return[...split(a,m),...split(m,b)]};return split(a,b)});
+const line=p=>p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join('L');
+const range=(y,amp,step,fill,h=900)=>{const p=[];for(let x=-60,i=0;x<=1720;x+=step*(.7+rnd()*.6),i++)p.push([x,y+(i%2?-1:1)*amp*(.35+rnd()*.65)]);p.push([1780,y]);return`<path d="M-60 ${h}L${line(rough(p,.3,10))}L1780 ${h}z" fill="${fill}"/>`};
+const tree=(x,y,h,fill)=>{let l='',r='';for(let i=1;i<=6;i++){const w=h*.2*i/6,t=y-h+h*.94*i/6;l+=`L${x-w} ${t}L${x-w*.5} ${t-h*.02}`;r=`L${x+w*.5} ${t-h*.02}L${x+w} ${t}`+r}
+  return`<path d="M${x} ${y-h}${l}L${x} ${y}${r}z" fill="${fill}"/>`};
+const forest=(n,x0,x1,y,h,fill)=>Array.from({length:n},(_,i)=>tree(x0+(x1-x0)*(i+rnd()*.8)/n,y+rnd()*14,h*(.55+rnd()*.6),fill)).join('');
+
+$('ranges').innerHTML=range(560,52,120,'#e6bfbd')+range(620,58,150,'#c9a5b4')+range(690,52,130,'#a28fae')+'<path d="M0 560h1600v340H0z" fill="url(#mist)"/>';
+const L=[[1040,165],[1012,212],[985,238],[940,300],[912,330],[880,398],[800,480],[742,560],[660,640],[560,730],[380,860]],
+R=[[1040,165],[1066,220],[1112,262],[1150,335],[1204,376],[1262,470],[1340,560],[1420,625],[1560,740],[1760,840]],
+S=[[1040,165],[1052,232],[1030,296],[1070,362],[1062,412],[1128,480],[1176,560],[1232,640],[1262,740],[1340,880]];
+const l=rough(L),r=rough(R),m=rough(S,.32),poly=(p,fill,o=1)=>`<path d="M${line(rough(p,.3,7))}z" fill="${fill}" opacity="${o}"/>`;
+$('massif').innerHTML=`<path d="M${line(l)}L380 900L1760 900L${line([...r].reverse())}z" fill="url(#lit)"/><path d="M${line(m)}L1340 900L1760 900L${line([...r].reverse())}z" fill="url(#dim)"/>`
++poly([[985,240],[1000,300],[968,352],[958,430],[900,520],[925,430],[938,360],[962,310]],'#8a6f98',.55)
++poly([[1022,215],[1028,275],[1002,340],[1012,420],[985,372],[1000,300]],'#a57a98',.55)
++poly([[880,400],[872,470],[800,560],[770,640],[700,720],[752,610],[800,520]],'#56588a',.5)
++poly([[1066,224],[1092,290],[1128,350],[1140,420],[1108,372],[1080,318]],'#c3c4de',.75)
++poly([[1112,264],[1150,340],[1196,420],[1236,500],[1180,440],[1140,350]],'#a3a9d0',.5)
++poly([[1204,378],[1250,480],[1330,590],[1400,700],[1290,600],[1226,480]],'#7480b4',.45);
+$('trees').innerHTML=forest(30,-20,560,872,74,'#2c3a66')+forest(16,1230,1640,872,80,'#2c3a66')+`<path d="M-10 900V850Q300 826 640 868T1200 866T1610 850V900z" fill="#1a2748"/>`+forest(20,-30,470,905,130,'#121d39')+forest(9,1450,1640,905,120,'#121d39')+forest(38,460,1460,908,46,'#121d39');
+
+let night='';for(let i=0;i<70;i++)night+=`<circle cx="${rnd()*1600}" cy="${rnd()*200}" r="${.6+rnd()*1.1}" fill="#fff" opacity="${.3+rnd()*.6}"/>`;
+$('night').innerHTML=night+range(230,60,160,'#544f7c',480)+range(300,55,140,'#363f6d',480)+range(365,38,170,'#212d55',480)+'<g transform="translate(860 382)"><path d="M-30 14v-32h60v32z" fill="#0f1830"/><path d="M-40-14 0-42l40 28z" fill="#0a1124"/><path d="M-20-9h13v10h-13zM5-9h13v10H5z" fill="#ffd08a"/></g>'+forest(60,-20,1640,425,62,'#101a36')+'<path d="M0 395h1600v90H0z" fill="#101a36"/>';
+
+$('vans').innerHTML=Array.from({length:25},(_,i)=>`<svg viewBox="-30 -68 60 70"><use href="#van"/>${boxes(i<19?1:3)}</svg>`).join('');
+const lines=bad=>Array.from({length:15},(_,i)=>`<path d="M12 ${26+i*5}h${bad&&i==7?74:i%5==4?30:53}" stroke="${bad&&i==7?'#dd3a25':'#c3c8da'}" stroke-width="${bad&&i==7?1.6:1.3}"/>`).join('');
+const page=(n,bad)=>`<div class="pg see${bad?' flag':''}"><svg viewBox="0 0 77 107" role="img" aria-label="Page ${n}, ${bad?'shown large: one line runs off the page':'shown as a thumbnail'}"><path d="M12 14h34" stroke="#14203c" stroke-width="3"/>${lines(bad)}</svg></div>`;
+$('pages').innerHTML=Array.from({length:12},(_,i)=>i==8?page(9,1):i==3||i==4?page(i+1):`<div class="pg">${i+1}</div>`).join('');
+
+const road=$('road'),len=road.getTotalLength(),wire=$('wire'),wl=wire.getTotalLength();
+// the road narrows as it climbs
+const edge=(side,dy)=>Array.from({length:301},(_,i)=>{const s=len*i/300,p=road.getPointAtLength(s),a=road.getPointAtLength(Math.max(0,s-1)),b=road.getPointAtLength(Math.min(len,s+1)),d=Math.hypot(b.x-a.x,b.y-a.y),w=(9.5-6.5*i/300)*side;return[p.x-(b.y-a.y)/d*w,p.y+(b.x-a.x)/d*w+dy]});
+const strip=(fill,dy,o)=>`<path d="M${line(edge(1,dy))}L${line(edge(-1,dy).reverse())}z" fill="${fill}" opacity="${o}"/>`;
+$('roadway').innerHTML=strip('#1b2750',5,.55)+strip('#fff0e6',0,1);
+const bends=[[1204,730],[802,655],[1154,589],[876,534],[1094,486]];
+$('signs').innerHTML=bends.map(([x,y],i)=>`<g class="sign" transform="translate(${x} ${y}) scale(${1.1-.07*i})"><circle r="13"/><text y="5.5">${i+1}</text></g>`).join('');
+const signs=[...$('signs').children],cmds=[...$('cmds').children];
+const at=bends.map(([x,y])=>{let b=0,d=1e9;for(let s=0;s<=len;s+=4){const p=road.getPointAtLength(s),q=Math.hypot(p.x-x,p.y-y);if(q<d){d=q;b=s}}return b});
+let shown=-1,flip=1,raf;
+const draw=(v,c)=>{
+  const s=v*len,p=road.getPointAtLength(s),q=road.getPointAtLength(Math.min(len,s+2)),n=at.filter(a=>s>=a).length,k=1.15-.55*v;
+  if(Math.abs(q.x-p.x)>.3)flip=q.x>p.x?1:-1;
+  $('mover').setAttribute('transform',`translate(${p.x} ${p.y+3}) scale(${k*flip} ${k})`);
+  if(n!==shown){shown=n;$('stack').innerHTML=boxes(n+1);[signs,cmds].forEach(l=>l.forEach((e,i)=>e.classList.toggle('on',i<n)))}
+  const w=wire.getPointAtLength(c*wl);$('car').setAttribute('transform',`translate(${w.x} ${w.y}) scale(${1.15-.55*c})`);
+};
+const go=()=>{cancelAnimationFrame(raf);let t0;const f=t=>{t0??=t;const e=t-t0,c=Math.min(1,e/5000);draw(Math.min(1,e/18000),c*c*(3-2*c));if(e<18000)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){draw(.56,.55);$('again').hidden=true}else go();
+$('again').onclick=()=>{$('top').scrollIntoView();go()};
+
+document.querySelectorAll('.cmd .btn').forEach(b=>b.onclick=async()=>{
+  const pre=b.previousElementSibling;
+  try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copied'}
+  catch{getSelection().selectAllChildren(pre);b.textContent='Selected'}
+  setTimeout(()=>b.textContent='Copy',1800)});
+}
+</script>
+</body>
+</html>
