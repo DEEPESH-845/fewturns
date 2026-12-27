@@ -518,6 +518,15 @@ def find_checks(root):
             elif wanted: skipped.append(f"{tag}{name} (configured but not installed)")
         if has(d / "go.mod"): found.append((f"{tag}go test", ["go", "test", "./..."], d))
         if has(d / "Cargo.toml"): found.append((f"{tag}cargo test", ["cargo", "test", "--quiet"], d))
+        # a workspace at the root already covers its member folders
+        if has(d / "workspace.blood") or (has(d / "package.blood") and not (d != root and has(root / "workspace.blood"))):
+            if not shutil.which("blood"): skipped.append(f"{tag}blood (configured but not installed)"); continue
+            # one check, not three: blood commands on the same source stop each other when they overlap
+            steps = "blood lint; a=$?"
+            # `blood test` fails when a project has no tests
+            if any(re.search(r'^\s*test "', f.read_text(errors="replace"), re.M) for f in d.rglob("*.blood") if f.is_file()):
+                steps += "; blood test; b=$?"
+            found.append((f"{tag}blood", ["sh", "-c", f"blood check && {{ {steps}; [ $a = 0 ] && [ ${{b:-0}} = 0 ]; }}"], d))
     return found, skipped
 
 
@@ -548,7 +557,7 @@ def trim(text):
 def excerpts(text, cwd, root, limit=5):
     """Source around each project file:line the output names."""
     spots = {}
-    for f, n in re.findall(r"([\w@./\\-]+\.(?:py|tsx?|jsx?|mjs|go|rs|vue|svelte))(?::|\(|\", line )(\d+)", text):
+    for f, n in re.findall(r"([\w@./\\-]+\.(?:py|tsx?|jsx?|mjs|go|rs|blood|vue|svelte))(?::|\(|\", line )(\d+)", text):
         p = (cwd / f).resolve()
         if p.is_file() and p.is_relative_to(root) and "node_modules" not in p.parts and "site-packages" not in p.parts:
             near = spots.setdefault(p, [])

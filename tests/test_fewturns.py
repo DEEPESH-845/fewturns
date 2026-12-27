@@ -1,4 +1,4 @@
-import io, json, os, shutil, signal, subprocess, sys, time, zipfile
+import io, json, os, re, shutil, signal, subprocess, sys, time, zipfile
 import pytest
 import fewturns as ft
 
@@ -286,3 +286,24 @@ def test_code_over_mcp(tmp_path):
     ft.serve(io.StringIO(json.dumps({"id": 1, "method": "tools/call", "params": {"name": "code", "arguments": {"path": str(tmp_path), "only": ["pytest"]}}})), out)
     r = json.loads(out.getvalue())["result"]
     assert "isError" not in r and r["content"][0]["text"].startswith("FAIL pytest")
+
+
+def test_blood_runs_as_one_ordered_check(tmp_path, monkeypatch):
+    b = tmp_path / "bin"; b.mkdir(); p = tmp_path / "p"; (p / "app").mkdir(parents=True)
+    (b / "blood").write_text('#!/bin/sh\necho "ran $1"\n[ "$1" != "$BAD" ] || { echo "main.blood:2:5 bad"; exit 1; }\n'); (b / "blood").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{b}:/usr/bin:/bin")
+    (p / "package.blood").write_text("Package {}"); src = p / "main.blood"; src.write_text("namespace p\n    let wrong = 1\n")
+    def ran(bad=""):
+        monkeypatch.setenv("BAD", bad); text, ok = ft.code(p); return re.findall(r"ran (\w+)", text), ok, text
+    assert ran()[1] and ran("test")[1]                                    # no tests, so `blood test` is not run
+    src.write_text(src.read_text() + 'test "a" {}\n')
+    assert ran()[1] and ran("check")[:2] == (["check"], False)
+    order, ok, text = ran("lint")
+    assert order == ["check", "lint", "test"] and not ok and "2>     let wrong" in text
+    assert ran("test")[:2] == (["check", "lint", "test"], False)
+    (p / "app/package.blood").write_text("Package {}")
+    assert [c[0] for c in ft.find_checks(p)[0]] == ["blood", "app/blood"]
+    (p / "workspace.blood").write_text("Workspace {}")
+    assert [c[0] for c in ft.find_checks(p)[0]] == ["blood"]
+    (b / "blood").unlink()
+    assert ft.find_checks(p) == ([], ["blood (configured but not installed)"])

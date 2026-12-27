@@ -33,7 +33,7 @@ fewturns gives your agent two tools.
 |---|---|---|---|
 | **`look`** | PDF, LaTeX, PPTX | compile, `pdfinfo`, `pdftoppm`, read page, read page... | One report, plus images of **changed pages only** |
 | **`look`** | Web pages (`.html` or localhost) | start a browser, screenshot desktop, screenshot phone, read each | Every screen at both widths, script errors, and what is too wide; then changes only |
-| **`code`** | npm scripts, tsc, pytest, ruff, mypy, pyright, Go, Cargo | typecheck, lint, test, open the failing file | All of them together, with the failing source lines |
+| **`code`** | npm scripts, tsc, pytest, ruff, mypy, pyright, Go, Cargo, [Blood](https://blood-lang.org) | typecheck, lint, test, open the failing file | All of them together, with the failing source lines |
 
 A failing `fewturns code` run looks like this (trimmed):
 
@@ -164,7 +164,12 @@ uv venv && uv pip install -e . pytest ruff python-pptx
 - Web pages are not checked for overlapping text. A page that keeps moving looks changed every time.
   At most 12 screens are captured per width.
 - `code` looks in the given folder and its direct children.
+- Blood is pre-alpha and changes often. Support was tested with 0.0.25.
 - macOS and Linux only.
+
+## Contributing
+
+Adding a checker for another language is a good first change. See [CONTRIBUTING.md](https://github.com/DEEPESH-845/fewturns/blob/main/CONTRIBUTING.md).
 
 ## License
 
