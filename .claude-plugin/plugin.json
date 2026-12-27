@@ -1,0 +1,10 @@
+{
+  "name": "fewturns",
+  "description": "Check, build and view documents, web pages and code in one agent turn",
+  "author": { "name": "DEEPESH-845" },
+  "repository": "https://github.com/DEEPESH-845/fewturns",
+  "license": "MIT",
+  "mcpServers": {
+    "fewturns": { "command": "uvx", "args": ["--from", "${CLAUDE_PLUGIN_ROOT}", "fewturns", "mcp"] }
+  }
+}

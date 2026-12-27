@@ -1,0 +1,6 @@
+{
+  "name": "fewturns",
+  "description": "The fewturns plugin",
+  "owner": { "name": "DEEPESH-845" },
+  "plugins": [{ "name": "fewturns", "source": "./" }]
+}
