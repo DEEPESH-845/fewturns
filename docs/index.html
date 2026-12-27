@@ -11,7 +11,7 @@
 <style>
 :root{color-scheme:light;--ink:#14203c;--soft:#4d587a;--rose:#f8dfd5;--glow:#f0ae97;--red:#dd3a25;--line:#14203c26}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-html{scroll-behavior:smooth}
+html.ready{scroll-behavior:smooth}
 body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 "Instrument Sans","Helvetica Neue",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 h1,h2,.big{font-family:Jost,Futura,"Century Gothic",sans-serif;font-weight:500;letter-spacing:-.035em;margin:0;text-wrap:balance}
 h1{font-size:clamp(42px,5.1vw,84px);line-height:.98}h2{font-size:clamp(36px,4.6vw,66px);line-height:1.02}
@@ -88,7 +88,12 @@ footer ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;color:#c9d1e8
 .board .in{grid-template-columns:minmax(0,1fr)}.board .btn{justify-self:start}
 }
 @media(max-width:560px){.vans{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 14px}nav a:not(.logo,.gh){display:none}.board ol:not(.one){display:grid;gap:0}.board ol:not(.one) li{padding:6px 0 6px 28px}.board ol:not(.one) li::before{top:0;bottom:0;left:5px;right:auto;width:1px;height:auto}.board ol:not(.one) li::after{top:11px}.pg:not(.see){font-size:0}.cmd{flex-direction:column;padding:16px 20px}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){html.ready{scroll-behavior:auto}*{transition:none!important}}
+
+/* the red car on the right edge; shown once GSAP is running */
+.lift{display:none;position:fixed;z-index:5;inset:0 0 0 auto;width:24px;pointer-events:none;background:linear-gradient(#8391b9,#8391b9) 50%/1px 100% no-repeat}
+.lift div{height:calc(100% - 26px)}.lift svg{display:block;width:18px;height:26px;margin:auto}
+.bad{stroke-dasharray:1}
 </style>
 </head>
 <body>
@@ -102,9 +107,11 @@ footer ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;color:#c9d1e8
 <filter id="blur" x="-20%" y="-100%" width="140%" height="300%"><feGaussianBlur stdDeviation="22 9"/></filter>
 </defs></svg>
 
+<div class="lift" aria-hidden="true"><div><svg viewBox="0 0 18 26"><path d="M9 0v9" stroke="#14203c" stroke-width="2"/><rect x="1" y="8" width="16" height="17" rx="4" fill="#dd3a25" stroke="#fff"/><path d="M4 12h4v6H4zM10 12h4v6h-4z" fill="#ffe9da"/></svg></div></div>
+
 <header class="hero" id="top">
 <svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A mountain at dawn. A yellow post van loaded with parcels climbs a road with five hairpin bends. A red cable car glides straight to the same lodge.">
-<circle cx="640" cy="560" r="430" fill="url(#sun)"/>
+<circle class="sun" cx="640" cy="560" r="430" fill="url(#sun)"/>
 <g id="ranges"></g><g id="massif"></g>
 <g filter="url(#blur)" fill="#fbe3d3"><ellipse cx="560" cy="742" rx="300" ry="20" opacity=".6"/><ellipse cx="1390" cy="640" rx="210" ry="15" opacity=".35"/></g>
 <g id="roadway"></g>
@@ -142,7 +149,7 @@ footer ul{margin:0;padding:0;list-style:none;display:grid;gap:12px;color:#c9d1e8
 
 <section class="look" id="what"><div class="in">
 <div class="split"><h2>See only the pages that changed</h2>
-<div class="txt"><p><code>look</code> takes a PDF, LaTeX or PowerPoint file, builds it if needed, checks every page, and hands your agent one report with pictures.</p><p>Pages with lines too wide, overlapping text or text off the page come back large. Other changed pages come back as thumbnails. The rest are listed by number, ready if your agent asks.</p></div></div>
+<div class="txt"><p><code>look</code> takes a PDF, LaTeX, PowerPoint file or web page, renders it, checks every page, and hands your agent one report with pictures.</p><p>Pages with lines too wide, overlapping text or text off the page come back large. Other changed pages come back as thumbnails. The rest are listed by number, ready if your agent asks.</p><p>Web pages are shown at desktop and phone width, with anything too wide for the screen pointed out.</p></div></div>
 <div class="pages" id="pages"></div>
 <p class="cap" style="margin-top:32px">Illustration: a 12-page paper after an edit. Pages 4, 5 and 9 changed, and page 9 has a line that runs off the page.</p>
 </div></section>
@@ -174,18 +181,16 @@ test_cart.py:1:8: F401 `os` imported but unused
 <div class="bars"><div><strong>Requests without fewturns <b>62</b></strong><div></div></div><div class="us"><strong>Requests with fewturns <b>47</b></strong><div></div></div></div></div>
 <div class="facts">
 <div><h3>The first version cost more</h3><p>It was 22% more expensive, because it sent every page at full size and some runs paid for a cold cache. We fixed both and reran the same tasks.</p></div>
-<div><h3>It’s a small sample</h3><p>Two runs per task isn’t many, and the rerun isn’t independent proof. One of the six tasks still cost more with fewturns.</p></div>
-<div><h3>Some things are untested</h3><p>PDF-only and PowerPoint tasks weren’t measured. We expect longer conversations to save more, but that’s a calculation.</p></div>
+<div><h3>It’s a small sample</h3><p>Two runs per task isn’t many, and the rerun isn’t independent proof. One of the six tasks still cost more, because fewturns saved no turns there.</p></div>
+<div><h3>Some things are untested</h3><p>These runs used an earlier setup. PDF-only, PowerPoint and web page tasks weren’t measured. We expect longer conversations to save more, but that’s a calculation.</p></div>
 </div></div></section>
 
-<section id="install"><div class="in"><h2>Install it in three steps</h2>
+<section id="install"><div class="in"><h2>Install it, then see your own number</h2>
 <ol class="steps">
-<li><div><h3>Get the tool</h3><p>You need Python 3.10 or later, <a href="https://docs.astral.sh/uv/">uv</a> and poppler, on macOS or Linux. Without Homebrew, install poppler from your package manager.</p></div><div class="cmd"><pre>brew install poppler
-uv tool install git+https://github.com/DEEPESH-845/fewturns</pre><button class="btn">Copy</button></div></li>
-<li><div><h3>Connect Claude Code</h3><p>This gives it the <code>look</code> tool in every project.</p></div><div class="cmd"><pre>claude mcp add --scope user fewturns -- fewturns mcp</pre><button class="btn">Copy</button></div></li>
-<li><div><h3>Tell it when to use it</h3><p>Add these lines to your <code>CLAUDE.md</code>.</p></div><div class="cmd"><pre>View PDF, LaTeX and PPTX files with the fewturns `look` tool.
-After code edits run `fewturns code` once instead of separate typecheck, lint and test commands.
-Make independent reads in one turn.</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Get poppler</h3><p>fewturns uses it to read documents. You also need Python 3.10 or later and <a href="https://docs.astral.sh/uv/">uv</a>, on macOS or Linux. Without Homebrew, install poppler from your package manager.</p></div><div class="cmd"><pre>brew install poppler</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Add the Claude Code plugin</h3><p>Claude gets both tools, <code>look</code> and <code>code</code>, and is told when to use them.</p></div><div class="cmd"><pre>claude plugin marketplace add DEEPESH-845/fewturns
+claude plugin install fewturns@fewturns</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Count your own trips</h3><p>See how many of your requests made a single tool call. It reads the history on your computer and sends nothing.</p></div><div class="cmd"><pre>uvx --from git+https://github.com/DEEPESH-845/fewturns fewturns stats</pre><button class="btn">Copy</button></div></li>
 </ol>
 </div></section>
 </main>
@@ -193,7 +198,7 @@ Make independent reads in one turn.</pre><button class="btn">Copy</button></div>
 <footer><div class="in"><div class="facts">
 <div><h3>What stays safe</h3><ul><li>Your PDF is never overwritten. LaTeX builds in a temp folder with shell escape off.</li><li>fewturns has no telemetry and makes no network calls. Tools it runs might.</li></ul></div>
 <div><h3>What to watch for</h3><ul><li><code>fewturns code</code> runs your project’s own scripts, so use it only on projects you trust.</li><li>It can’t spot clipped images or poor contrast.</li></ul></div>
-<div><h3>What else you may need</h3><ul><li>LaTeX files need a TeX engine.</li><li>PowerPoint pictures need LibreOffice. Without it you get the text and structure checks only.</li></ul></div>
+<div><h3>What else you may need</h3><ul><li>LaTeX files need a TeX engine.</li><li>PowerPoint pictures need LibreOffice. Without it you get the text and structure checks only.</li><li>Web pages need Chrome, Chromium or Edge.</li></ul></div>
 </div></div>
 <svg class="dusk" viewBox="0 0 1600 480" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g id="night"></g></svg><div class="grain"></div>
 <div class="end"><strong>fewturns</strong><span>MIT licensed</span><a href="https://github.com/DEEPESH-845/fewturns">Read the source on GitHub</a></div></footer>
@@ -230,7 +235,7 @@ let night='';for(let i=0;i<70;i++)night+=`<circle cx="${rnd()*1600}" cy="${rnd()
 $('night').innerHTML=night+range(230,60,160,'#544f7c',480)+range(300,55,140,'#363f6d',480)+range(365,38,170,'#212d55',480)+'<g transform="translate(860 382)"><path d="M-30 14v-32h60v32z" fill="#0f1830"/><path d="M-40-14 0-42l40 28z" fill="#0a1124"/><path d="M-20-9h13v10h-13zM5-9h13v10H5z" fill="#ffd08a"/></g>'+forest(60,-20,1640,425,62,'#101a36')+'<path d="M0 395h1600v90H0z" fill="#101a36"/>';
 
 $('vans').innerHTML=Array.from({length:25},(_,i)=>`<svg viewBox="-30 -68 60 70"><use href="#van"/>${boxes(i<19?1:3)}</svg>`).join('');
-const lines=bad=>Array.from({length:15},(_,i)=>`<path d="M12 ${26+i*5}h${bad&&i==7?74:i%5==4?30:53}" stroke="${bad&&i==7?'#dd3a25':'#c3c8da'}" stroke-width="${bad&&i==7?1.6:1.3}"/>`).join('');
+const lines=bad=>Array.from({length:15},(_,i)=>`<path${bad&&i==7?' class="bad" pathLength="1"':''} d="M12 ${26+i*5}h${bad&&i==7?74:i%5==4?30:53}" stroke="${bad&&i==7?'#dd3a25':'#c3c8da'}" stroke-width="${bad&&i==7?1.6:1.3}"/>`).join('');
 const page=(n,bad)=>`<div class="pg see${bad?' flag':''}"><svg viewBox="0 0 77 107" role="img" aria-label="Page ${n}, ${bad?'shown large: one line runs off the page':'shown as a thumbnail'}"><path d="M12 14h34" stroke="#14203c" stroke-width="3"/>${lines(bad)}</svg></div>`;
 $('pages').innerHTML=Array.from({length:12},(_,i)=>i==8?page(9,1):i==3||i==4?page(i+1):`<div class="pg">${i+1}</div>`).join('');
 
@@ -260,6 +265,46 @@ document.querySelectorAll('.cmd .btn').forEach(b=>b.onclick=async()=>{
   try{await navigator.clipboard.writeText(pre.textContent);b.textContent='Copied'}
   catch{getSelection().selectAllChildren(pre);b.textContent='Selected'}
   setTimeout(()=>b.textContent='Copy',1800)});
+
+// a direct link jumps straight there: a smooth scroll still running would fight the pin being added
+addEventListener('load',()=>document.documentElement.classList.add('ready'));
+
+// scroll effects. Only illustrations move, and without GSAP the page is simply still
+const motion='screen and (prefers-reduced-motion:no-preference)',wide='(min-width:861px)';
+const load=(file,integrity)=>new Promise((onload,onerror)=>document.head.append(Object.assign(document.createElement('script'),{src:`https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/${file}.min.js`,integrity,crossOrigin:'anonymous',async:false,onload,onerror})));
+const effects=()=>{
+  const linked=location.hash&&$(location.hash.slice(1)),there=linked&&Math.abs(linked.getBoundingClientRect().top)<innerHeight/2;
+  gsap.registerPlugin(ScrollTrigger);
+  gsap.defaults({ease:'none'});
+  const on=(trigger,start,end,more)=>({scrollTrigger:{trigger,start,end,scrub:.6,...more}});
+  // triggers are created top to bottom, so the pin's extra height is counted for everything below it
+  gsap.matchMedia().add({motion,wide:`${motion} and ${wide}`},({conditions:{motion,wide}})=>{
+    if(!motion)return;
+    gsap.set('.lift',{display:'block'});
+    gsap.to('.lift div',{yPercent:100,scrollTrigger:{start:0,end:'max',scrub:.3}});
+
+    gsap.timeline(on('.hero','top top','bottom top'))
+      .to('.sun',{y:170},0).to('#ranges',{y:90},0).to('#trees',{scale:1.14,svgOrigin:'800 900'},0);
+
+    gsap.from('.big',{x:innerWidth*-.14,ease:'power2.out',...on('.big','top bottom','center center')});
+    gsap.from('.vans svg',{x:-innerWidth,ease:'power2.out',stagger:{each:.03,from:'end'},...on('.vans','top 95%','bottom 45%')});
+
+    // look: check every page, bring back the changed ones, find the bad line
+    gsap.timeline(on(wide?'.look':'.pages',wide?'bottom bottom':'top 85%',wide?'+=900':'center 45%',{pin:wide}))
+      .from('.pg',{opacity:.25,duration:.3,stagger:.08})
+      .from('.pg.see',{scale:.5,transformOrigin:'50% 100%',duration:.8,stagger:.15,ease:'back.out(1.4)'})
+      .from('.bad',{strokeDashoffset:1,duration:.5})
+      .to({},{duration:.3});
+
+    gsap.from('.term',{y:90,ease:'power2.out',...on('.term','top bottom','center 60%')});
+    gsap.from('.bars div div',{scaleX:0,transformOrigin:'0 50%',ease:'power2.out',...on('.bars','top 90%','bottom 60%')});
+    gsap.from('#night>path:nth-of-type(-n+3)',{y:i=>[150,95,45][i],...on('footer','top 60%','bottom bottom')});
+    gsap.from('#night>g',{y:45,...on('footer','top 60%','bottom bottom')});
+  });
+  // fonts and the pin both change the page height, so measure again and stay on the linked section
+  document.fonts.ready.then(()=>{ScrollTrigger.refresh();if(there)linked.scrollIntoView({behavior:'instant'})});
+};
+if(matchMedia(motion).matches)Promise.all([load('gsap','sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f'),load('ScrollTrigger','sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j')]).then(effects,()=>{});
 }
 </script>
 </body>
