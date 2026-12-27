@@ -4,18 +4,37 @@ build-backend = "hatchling.build"
 
 [project]
 name = "fewturns"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Finish the edit, build, check, look loop in one agent turn"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = ["pillow>=10"]
+keywords = ["claude-code", "mcp", "coding-agent", "latex", "pdf"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+
+[project.urls]
+Repository = "https://github.com/DEEPESH-845/fewturns"
 
 [project.scripts]
 fewturns = "fewturns:main"
 
+[tool.hatch.version]
+path = "fewturns.py"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["fewturns.py", "tests"]
+
 [tool.hatch.build.targets.wheel]
 only-include = ["fewturns.py"]
+
+[tool.uv]
+cache-keys = [{ file = "pyproject.toml" }, { file = "fewturns.py" }]
 
 [dependency-groups]
 dev = ["pytest"]
