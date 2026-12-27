@@ -305,7 +305,8 @@ def shoot(url):
     (r1, w1), (r2, w2) = os.pipe(), os.pipe()
     # Chrome speaks JSON over descriptors 3 and 4, which needs no open port and no websocket library
     with open(profile / "err", "wb") as err:
-        p = subprocess.Popen(["sh", "-c", f'exec "$@" 3<&{r1} 4>&{w2}', "sh", exe, "--headless=new", "--remote-debugging-pipe", f"--user-data-dir={profile}",
+        # bash, because dash (sh on Debian and Ubuntu) cannot redirect descriptors above 9
+        p = subprocess.Popen(["bash", "-c", f'exec "$@" 3<&{r1} 4>&{w2}', "sh", exe, "--headless=new", "--remote-debugging-pipe", f"--user-data-dir={profile}",
                               "--hide-scrollbars", "--no-first-run", "--disable-background-networking", "--disable-component-update", "--disable-extensions", "about:blank"],
                              pass_fds=(r1, w2), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
     LIVE.add(p.pid); os.close(r1); os.close(w2)
