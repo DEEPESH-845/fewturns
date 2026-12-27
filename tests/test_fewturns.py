@@ -2,6 +2,7 @@ import io, json, os, shutil, signal, subprocess, sys, time, zipfile
 import pytest
 import fewturns as ft
 
+needs_chrome = pytest.mark.skipif(not ft.chrome(), reason="needs Chrome")
 needs_tex = pytest.mark.skipif(not (shutil.which("pdflatex") and shutil.which("pdftoppm")), reason="needs LaTeX and poppler")
 DOC = r"\documentclass{article}\begin{document}%s\end{document}"
 
@@ -29,6 +30,17 @@ def test_pages_not_shown_stay_pending(tmp_path):
     assert "Showing 1-40 as thumbnails" in text and "NOT shown: 41-43" in text
     assert all(max(size) <= 2000 for _, size in images)
     assert "Showing 41-43 at reading size" in ft.look(f, seen=seen)[0]
+
+
+@needs_tex
+def test_each_page_is_rendered_once(tmp_path, monkeypatch):
+    pdf, _ = ft.compile_tex(tex(tmp_path, *"abcde"))
+    drawn, real = [], ft.run
+    def spy(cmd, *a, **k):
+        if cmd[0] == "pdftoppm": drawn.extend(range(int(cmd[cmd.index("-f") + 1]), int(cmd[cmd.index("-l") + 1]) + 1))
+        return real(cmd, *a, **k)
+    monkeypatch.setattr(ft, "run", spy)
+    assert ft.look(pdf)[1] and sorted(drawn) == [1, 2, 3, 4, 5]
 
 
 @needs_tex
@@ -110,7 +122,7 @@ def test_mcp_protocol(tmp_path):
             {"id": 4, "method": "nope", "params": [1]}]
     out = io.StringIO(); ft.serve(io.StringIO("\n".join(map(json.dumps, msgs)) + "\nnot json\n"), out)
     r = [json.loads(l) for l in out.getvalue().splitlines()]
-    assert [m["id"] for m in r] == [1, 2, 3, 4] and r[1]["result"]["tools"][0]["name"] == "look"
+    assert [m["id"] for m in r] == [1, 2, 3, 4] and [t["name"] for t in r[1]["result"]["tools"]] == ["look", "code"]
     assert r[2]["result"]["isError"] and "no such file" in r[2]["result"]["content"][0]["text"] and "error" in r[3]
 
 
@@ -210,3 +222,67 @@ def test_a_tests_folder_is_run_once(tmp_path):
     assert [c[0] for c in ft.find_checks(tmp_path)[0]] == ["pytest"]
     (tmp_path / "backend/pytest.ini").write_text("[pytest]\n")
     assert [c[0] for c in ft.find_checks(tmp_path)[0]] == ["pytest", "backend/pytest"]
+
+
+@needs_tex
+def test_an_overfull_line_makes_its_page_large(tmp_path):
+    wide = r"\noindent\mbox{This line is much too long to fit inside the text block of the page and therefore runs into the margin [3] beyond it}"
+    text, images = ft.look(tex(tmp_path, "a", "b", wide, "d", "e"))
+    assert "page 3: overfull line" in text and "Showing 3 at reading size" in text and len(images) == 2
+
+
+@needs_tex
+def test_an_overfull_line_after_a_page_break_inside_its_paragraph(tmp_path):
+    long = "Some ordinary words that fill the page. " * 130 + r"\mbox{" + "unbreakable words " * 8 + "}" + " and a few more words." * 5
+    text = ft.look(tex(tmp_path, long, "b", "c", "d"))[0]
+    assert "page 2: overfull line" in text
+
+
+def test_overfull_lines_without_a_page_are_still_reported():
+    log = "Overfull \\hbox (50.0pt too wide) in paragraph at lines 7--9\n[]\\OT1/cmr/m/n/10 see [3] \n []\n\n[1] [2]"
+    assert ft.overfull(log, [(600, 800, [])] * 2) == [(1, "overfull line, 50pt too wide, source line 7")]
+    assert ft.overfull(log, [(600, 800, [])] * 5) == [(None, "overfull line, 50pt too wide, source line 7")]
+
+
+@needs_chrome
+def test_web_page_is_checked_and_only_changes_come_back(tmp_path):
+    f, seen = tmp_path / "p.html", {}
+    html = "<meta name=viewport content='width=device-width'><style>body{margin:0}div{height:1500px}</style><div>top</div><p id=wide style='width:%s'>%s</p><script>%s</script>"
+    f.write_text(html % ("900px", "end", "throw Error('boom')"))
+    text, images = ft.look(f, seen=seen)
+    assert "<p#wide> is wider than the phone screen" in text and "desktop screen\n" not in text and "boom" in text and images
+    assert "nothing" in ft.look(f, seen=seen)[0]
+    f.write_text(html % ("90px", "END", ""))
+    text = ft.look(f, seen=seen)[0]
+    assert "wider than the phone" not in text and "boom" not in text and "last look: 2-4." in text      # a phone zooms out to fit the wide line, so its first screen changed too
+
+
+def test_look_refuses_remote_addresses():
+    for url in ("https://example.com", "http://localhost.example.com/", "http://localhost@example.com/"):
+        with pytest.raises(ft.Problem, match="localhost"): ft.look(url)
+
+
+def test_stats_counts_each_request_once(tmp_path):
+    def line(i, tools, read, when="2999-01-01T00:00:00Z"):
+        return json.dumps({"type": "assistant", "timestamp": when, "message": {"id": i, "usage": {"cache_read_input_tokens": read},
+                           "content": [{"type": "tool_use", "id": t, "name": t[:-1]} for t in tools]}})
+    # request "a" is split over two lines and copied into a resumed session
+    a = [line("a", ["Read1"], 100), line("a", ["Read2"], 100)]
+    (tmp_path / "s.jsonl").write_text("\n".join([*a, line("b", ["Bash1"], 300), line("c", [], 200), line("old", ["Bash9"], 9, "2000-01-01T00:00:00Z"), '{"assistant"']))
+    (tmp_path / "t.jsonl").write_text("\n".join(a))
+    text = ft.stats(root=tmp_path)
+    assert "3 requests in 2 conversations" in text and text.count("1   33%") == 3 and "200 tokens on average" in text and "Bash 1." in text
+    with pytest.raises(ft.Problem, match="no Claude Code history"): ft.stats(root=tmp_path / "none")
+
+
+def test_doctor_names_what_is_missing(monkeypatch):
+    monkeypatch.setattr(ft.shutil, "which", lambda *a, **k: None)
+    text, ok = ft.doctor()
+    assert not ok and text.count("MISSING") == 5 and "poppler" in text
+
+
+def test_code_over_mcp(tmp_path):
+    project(tmp_path, "def test_a(): assert 1 == 2\n"); out = io.StringIO()
+    ft.serve(io.StringIO(json.dumps({"id": 1, "method": "tools/call", "params": {"name": "code", "arguments": {"path": str(tmp_path), "only": ["pytest"]}}})), out)
+    r = json.loads(out.getvalue())["result"]
+    assert "isError" not in r and r["content"][0]["text"].startswith("FAIL pytest")

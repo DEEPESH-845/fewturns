@@ -1,7 +1,7 @@
 """Paired benchmark: the same tasks in Claude Code with and without fewturns.
 
 python bench/bench.py check          graders reject the start state and accept the reference fix
-python bench/bench.py run OUT [k]    run every task k times per arm
+python bench/bench.py run OUT [k] [task,task]    run every task, or only those named, k times per arm
 python bench/bench.py report OUT
 """
 import json, os, random, re, statistics as st, subprocess, sys, tempfile, time
@@ -10,9 +10,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / ".venv/bin"
-NOTE = """View PDF, LaTeX and PPTX files with the fewturns `look` tool.
-After code edits run `fewturns code` once instead of separate typecheck, lint and test commands.
-Make independent reads in one turn."""
 FILL = "The pump cycle ran for a full shift while the crew recorded pressure, flow and temperature at each station. " * 9
 
 
@@ -79,6 +76,38 @@ def g_slides(d):
     clash = any(min(x[2], y[2]) > max(x[0], y[0]) and min(x[3], y[3]) - max(x[1], y[1]) > 2 for x in a for y in b)
     return len(a) == 3 and len(b) == 3 and len(c) == 3 and not clash and all(w[2] < 362 and w[3] < 272 for w in c + b)
 
+def pdfonly(d, fixed=False):
+    """A finished PDF with no source: find the bad pages, and look at one to name a colour the text does not give."""
+    slides(d); src = d / "deck.tex"
+    s = src.read_text().replace("Key message number 6 for the review\\end{textblock*}", "Key message number 6 for the review\\end{textblock*}\\begin{textblock*}{40mm}(20mm,50mm)\\textcolor{green}{\\rule{30mm}{15mm}}\\end{textblock*}")
+    src.write_text(s); out = Path(tempfile.mkdtemp())
+    for _ in range(2): sh(["pdflatex", "-interaction=nonstopmode", f"-output-directory={out}", "deck.tex"], d)
+    src.unlink(); (d / "deck.pdf").write_bytes((out / "deck.pdf").read_bytes())
+    if fixed: (d / "review.json").write_text('{"bad_pages": [4, 7], "box_color": "green"}')
+
+def g_pdfonly(d):
+    if not (d / "review.json").exists(): return False
+    r = json.loads((d / "review.json").read_text())
+    return sorted(r["bad_pages"]) == [4, 7] and "green" in r["box_color"].lower()
+
+def pptx(d, fixed=False):
+    from pptx import Presentation
+    from pptx.util import Inches
+    p = Presentation()
+    for i in range(1, 9):
+        s = p.slides.add_slide(p.slide_layouts[1]); s.shapes.title.text = f"Region {i}"
+        s.placeholders[1].text = "Click to add text" if i == 5 and not fixed else f"Sales in region {i} grew by {i * 3} percent"
+        if i == 3 and not fixed: s.shapes.title.text = ""
+        if i == 7:
+            b = s.shapes.add_textbox(Inches(1 if fixed else 8), Inches(5), Inches(4), Inches(1)); b.text_frame.text = "Source: finance team"
+    p.save(d / "deck.pptx")
+
+def g_pptx(d):
+    from pptx import Presentation
+    p = Presentation(d / "deck.pptx"); text = [[x.text_frame.text for x in s.shapes if x.has_text_frame] for s in p.slides]
+    inside = all(x.left >= 0 and x.top >= 0 and x.left + x.width <= p.slide_width and x.top + x.height <= p.slide_height for s in p.slides for x in s.shapes)
+    return len(text) == 8 and inside and "Source: finance team" in text[6] and all(f"Region {i}" in t and f"Sales in region {i} grew by {i * 3} percent" in t for i, t in enumerate(text, 1))
+
 
 # --- code
 def write(d, files):
@@ -127,6 +156,16 @@ TASKS = {
  "code-fullstack": (fullstack, g_fullstack, "The backend (pytest, ruff) and frontend (npm run lint, npm run test) checks are failing. Fix the source, not the tests or lint script, until everything passes."),
  "code-refactor": (refactor, g_refactor, "Change net.client.fetch to take keyword-only arguments url and timeout_ms (milliseconds instead of seconds), update every caller so behaviour is unchanged, and make sure tests and lint (ruff) pass."),
 }
+# the same work late in a long conversation, where every avoided request re-sends about 50,000 tokens less
+_log = random.Random(1)
+LOG = "Site log kept for reference. You do not need it for the task at the end.\n" + "\n".join(
+    f"{i:04} station {_log.randint(1, 40)} pressure {_log.randint(20, 90)} bar, flow {_log.randint(100, 900)} litres, crew {_log.choice(('north', 'south', 'east', 'west'))}, no action needed" for i in range(1700)) + "\n\nTask: "
+TASKS |= {
+ "pdf-only": (pdfonly, g_pdfonly, "deck.pdf is a finished 10-page deck; there is no source. Find every page where text overlaps or runs off the page, and look at page 6 to see the colour of its box. Write review.json as {\"bad_pages\": [numbers], \"box_color\": \"name\"}."),
+ "pptx": (pptx, g_pptx, "deck.pptx has 8 slides, one per region, all meant to follow the same pattern. One has lost its title, one still has placeholder text, and one has a text box running off the slide. Fix all three to match the other slides without changing anything else, and check the final deck. python-pptx is installed."),
+ "long-code-bugs": (*TASKS["code-bugs"][:2], LOG + TASKS["code-bugs"][2]),
+ "long-doc-slides": (*TASKS["doc-slides"][:2], LOG + TASKS["doc-slides"][2]),
+}
 
 
 def session(out, task, arm, k):
@@ -137,12 +176,11 @@ def session(out, task, arm, k):
     for t in ("python", "pytest", "ruff") + (("fewturns",) if arm == "with" else ()): (b / t).symlink_to(BIN / t) if t != "python" else (b / t).write_text(f"#!/bin/sh\nexec {BIN}/python \"$@\"\n")
     (b / "python").chmod(0o755)
     mcp = {"mcpServers": {"fewturns": {"command": str(BIN / "fewturns"), "args": ["mcp"]}} if arm == "with" else {}}
-    cmd = ["claude", "-p", prompt, "--model", "sonnet", "--effort", "medium", "--output-format", "stream-json", "--verbose", "--setting-sources", "local",
+    cmd = ["claude", "-p", "--model", "sonnet", "--effort", "medium", "--output-format", "stream-json", "--verbose", "--setting-sources", "local",
            "--strict-mcp-config", "--mcp-config", json.dumps(mcp), "--disable-slash-commands", "--no-session-persistence", "--max-budget-usd", "1",
-           "--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep" + (",mcp__fewturns__look" if arm == "with" else "")]
-    if arm == "with": cmd += ["--append-system-prompt", NOTE]
+           "--permission-mode", "acceptEdits", "--allowedTools", "Bash,Read,Edit,Write,Glob,Grep" + (",mcp__fewturns__look,mcp__fewturns__code" if arm == "with" else "")]
     t = time.time()
-    try: p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL, env={**os.environ, "PATH": f"{b}:{os.environ['PATH']}"})
+    try: p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=600, input=prompt, env={**os.environ, "PATH": f"{b}:{os.environ['PATH']}"})
     except subprocess.TimeoutExpired as e: p = subprocess.CompletedProcess(cmd, 124, (e.stdout or b"").decode(errors="replace"), "timeout")
     secs = time.time() - t
     (out / f"{task}.{arm}.{k}.jsonl").write_text(p.stdout)
@@ -191,7 +229,7 @@ if __name__ == "__main__":
         sys.exit(any(r != [False, True] for _, r in rs))
     out = Path(sys.argv[2]); out.mkdir(parents=True, exist_ok=True)
     if sys.argv[1] == "run":
-        jobs = [(t, a, k) for k in range(int(sys.argv[3]) if len(sys.argv) > 3 else 2) for t in TASKS for a in ("without", "with")]
+        jobs = [(t, a, k) for k in range(int(sys.argv[3]) if len(sys.argv) > 3 else 2) for t in (sys.argv[4].split(",") if len(sys.argv) > 4 else TASKS) for a in ("without", "with")]
         random.Random(7).shuffle(jobs)
         # one discarded session per arm, so neither pays for a cold shared prompt cache
         warm = out / "warmup"; warm.mkdir(exist_ok=True)
