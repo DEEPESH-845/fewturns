@@ -105,44 +105,58 @@ combined, so treat it as an upper limit.
 
 ## Does it save money?
 
-**In a small test, yes: about 12% per task.** Six tasks (3 LaTeX, 3 code), two runs each
-with and without fewturns, Claude Code on Sonnet at medium effort, graded by scripts:
+**A little: about 4% per task in the latest test, with 24% fewer requests.** Ten tasks (documents, code and
+long conversations), three runs each with and without fewturns, Claude Code on Sonnet at medium effort, graded by scripts:
 
 | Round | Tasks passed (without / with) | Requests | Median cost per task |
 |---|---|---|---|
-| 1. First version | 12/12, 12/12 | 63 to 47 | **22% higher** |
+| 1. First version, 6 tasks | 12/12, 12/12 | 63 to 47 | **22% higher** |
 | 2. Thumbnails for unflagged pages, warm-up run per arm | 12/12, 12/12 | 62 to 47 | **12% lower** |
+| 3. Version 0.1.0, 10 tasks, 3 runs each | 30/30, 30/30 | 157 to 119 | **4% lower** |
 
-The sample is small, one of the six tasks still cost more, and the current setup has not been measured.
+Round 3 by task, average cost per run:
+
+| Task | Without | With | Requests |
+|---|---|---|---|
+| Review a PDF | $0.070 | $0.044 | 4.7 to 3.0 |
+| Fix slides (LaTeX) | $0.072 | $0.061 | 6.3 to 3.0 |
+| Fit a CV on one page (LaTeX) | $0.075 | $0.065 | 6.7 to 4.0 |
+| Refactor code | $0.052 | $0.044 | 4.7 to 4.0 |
+| Fix slides, long conversation | $0.315 | $0.296 | 5.7 to 3.0 |
+| Fix a backend and frontend | $0.051 | $0.050 | 5.0 to 4.7 |
+| Fix code bugs | $0.042 | $0.041 | 4.3 to 4.0 |
+| Fix a report (LaTeX) | $0.076 | $0.076 | 4.7 to 3.7 |
+| Fix code bugs, long conversation | $0.281 | $0.283 | 4.0 to 4.0 |
+| Fix a PowerPoint deck | $0.085 | $0.090 | 6.3 to 6.3 |
+
+It helps most when the agent has to look at pages. When it saves no turns, it can cost slightly more.
 
 <details>
 <summary><strong>Read these results with care</strong></summary>
 
-- **Not independent.** Round 1 failed because `look` sent every page at full size, and because some runs paid
-  for a cold prompt cache. Both were fixed, and round 2 reused the same tasks, so it is
-  not an independent confirmation.
-- **Small sample.** Two runs per task is a small sample. One of the six tasks (`code-bugs`) still cost more: it took
-  4 requests in every run with or without fewturns, so no turn was saved, and the tool description
-  and instructions added about 1,700 tokens to the cache. Short tasks can cost more.
-- **Earlier setup.** These runs used an earlier setup: only `look` was a tool, `code` was a shell command, and the
-  instructions sat in the system prompt. The current setup has not been measured.
-- **Long conversations.** Savings should grow in long conversations, where each avoided request re-reads more.
-  That is a calculation, not a measurement.
-- **Not run yet.** PDF-only, PPTX and long-conversation tasks are in the benchmark but have not been run yet.
-  Web pages have no task.
+- **Small sample.** Three runs per task is still few, and differences of a cent or less may be chance.
+- **One run flatters the PDF result.** One PDF run without fewturns cost $0.096, against $0.056 and $0.059 for the
+  other two. Leaving it out, fewturns was about 23% cheaper on that task instead of 37%.
+- **Long conversations.** Each long task sends about 50,000 extra tokens once at the start, which makes up most of
+  its cost. The slides task saved about 2 cents and the code task saved nothing.
+- **Rounds differ.** Round 1 sent every page at full size, and some runs paid for a cold prompt cache. Round 2 fixed
+  both and reused the same tasks. Both gave the instructions in the system prompt and ran `code` as a shell command.
+  Round 3 used the MCP server, with both tools. On the six original tasks alone, it was 8% cheaper.
+- **One grade was corrected.** The script first failed a round 3 run without fewturns, because LaTeX had hyphenated a word
+  it searched for. The output was right, so the script was fixed and all six runs of that task were graded again.
+- **Not measured.** Web pages have no task, and the plugin itself was not tested, only its MCP server.
 
 </details>
 
 <details>
 <summary><strong>Reproduce it</strong></summary>
 
-This spends real usage; each session is capped at $1.
+This spends real usage: round 3 cost about $6.60. Each session is capped at $1.
 
 ```bash
 uv venv && uv pip install -e . pytest ruff python-pptx
 .venv/bin/python bench/bench.py check
-.venv/bin/python bench/bench.py run results 2
-.venv/bin/python bench/bench.py run results-new 3 pdf-only,pptx,long-code-bugs,long-doc-slides
+.venv/bin/python bench/bench.py run results 3
 ```
 
 </details>

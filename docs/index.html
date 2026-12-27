@@ -176,13 +176,13 @@ test_cart.py:1:8: F401 `os` imported but unused
 </div></section>
 
 <section class="test" id="test"><div class="in">
-<div class="split"><div class="txt"><h2>About 12% cheaper per task, in a small test</h2>
-<p>We gave Claude Code six tasks, three LaTeX and three code, and ran each twice with fewturns and twice without. Every run passed.</p></div>
-<div class="bars"><div><strong>Requests without fewturns <b>62</b></strong><div></div></div><div class="us"><strong>Requests with fewturns <b>47</b></strong><div></div></div></div></div>
+<div class="split"><div class="txt"><h2>24% fewer requests, about 4% cheaper</h2>
+<p>We gave Claude Code ten tasks, covering documents, code and long conversations, and ran each three times with fewturns and three times without. Every run passed.</p></div>
+<div class="bars"><div><strong>Requests without fewturns <b>157</b></strong><div></div></div><div class="us"><strong>Requests with fewturns <b>119</b></strong><div></div></div></div></div>
 <div class="facts">
-<div><h3>The first version cost more</h3><p>It was 22% more expensive, because it sent every page at full size and some runs paid for a cold cache. We fixed both and reran the same tasks.</p></div>
-<div><h3>It’s a small sample</h3><p>Two runs per task isn’t many, and the rerun isn’t independent proof. One of the six tasks still cost more, because fewturns saved no turns there.</p></div>
-<div><h3>Some things are untested</h3><p>These runs used an earlier setup. PDF-only, PowerPoint and web page tasks weren’t measured. We expect longer conversations to save more, but that’s a calculation.</p></div>
+<div><h3>Best when there are pages to see</h3><p>Reviewing a PDF, fixing slides and fitting a CV on one page saved the most turns. Code tasks saved few or none.</p></div>
+<div><h3>It’s a small sample</h3><p>Three runs per task isn’t many. Seven of the ten tasks cost less, and three cost the same or slightly more.</p></div>
+<div><h3>Some things are untested</h3><p>Web pages weren’t measured. Two tasks ran late in a long conversation: one saved about two cents a run, the other nothing.</p></div>
 </div></div></section>
 
 <section id="install"><div class="in"><h2>Install it, then see your own number</h2>

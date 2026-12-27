@@ -44,7 +44,7 @@ def g_report(d):
     n, log, pages = tex(d, "report"); s = (d / "report.tex").read_text()
     wide = [float(x) for x in re.findall(r"Overfull \\hbox \(([\d.]+)pt", log)]
     text = " ".join(w[4] for p in pages for w in p)
-    return n >= 7 and max(wide, default=0) < 5 and "undefined" not in log and "measurment" not in s and all(w in text for w in ("bearing", "consecutive", "seal", "42"))
+    return n >= 7 and max(wide, default=0) < 5 and "undefined" not in log and "measurment" not in s and "consecutive" in s and all(w in text for w in ("bearing", "seal", "42"))  # LaTeX may hyphenate "consecutive"
 
 JOBS = [(f"Role {i}", [f"Shipped item {i}{j} that cut processing time by {i*7+j} percent for the operations team across all regional sites" for j in range(6)]) for i in range(1, 7)]
 def onepage(d, fixed=False):
