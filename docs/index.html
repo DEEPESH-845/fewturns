@@ -190,7 +190,7 @@ test_cart.py:1:8: F401 `os` imported but unused
 <li><div><h3>Get poppler</h3><p>fewturns uses it to read documents. You also need Python 3.10 or later and <a href="https://docs.astral.sh/uv/">uv</a>, on macOS or Linux. Without Homebrew, install poppler from your package manager.</p></div><div class="cmd"><pre>brew install poppler</pre><button class="btn">Copy</button></div></li>
 <li><div><h3>Add the Claude Code plugin</h3><p>Claude gets both tools, <code>look</code> and <code>code</code>, and is told when to use them.</p></div><div class="cmd"><pre>claude plugin marketplace add DEEPESH-845/fewturns
 claude plugin install fewturns@fewturns</pre><button class="btn">Copy</button></div></li>
-<li><div><h3>Count your own trips</h3><p>See how many of your requests made a single tool call. It reads the history on your computer and sends nothing.</p></div><div class="cmd"><pre>uvx --from git+https://github.com/DEEPESH-845/fewturns fewturns stats</pre><button class="btn">Copy</button></div></li>
+<li><div><h3>Count your own trips</h3><p>See how many of your requests made a single tool call. It reads the history on your computer and sends nothing.</p></div><div class="cmd"><pre>uvx fewturns stats</pre><button class="btn">Copy</button></div></li>
 </ol>
 </div></section>
 </main>

@@ -77,7 +77,7 @@ This adds the `look` and `code` tools and tells Claude when to use them.
 ### Command line, or another MCP client
 
 ```bash
-uv tool install git+https://github.com/DEEPESH-845/fewturns
+uv tool install fewturns
 fewturns doctor     # what is missing, and how to install it
 ```
 
