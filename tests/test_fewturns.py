@@ -1,4 +1,5 @@
 import io, json, os, re, shutil, signal, subprocess, sys, time, zipfile
+from concurrent.futures import ThreadPoolExecutor
 import pytest
 import fewturns as ft
 
@@ -108,6 +109,26 @@ def test_code_skips_scripts_that_edit(tmp_path):
 def test_timeout_is_a_failure(tmp_path):
     text, ok = ft.code(project(tmp_path, "import time\ndef test_a(): time.sleep(30)\n"), timeout=2)
     assert not ok and "timed out" in text
+
+
+def test_checks_from_separate_runs_share_the_machine(tmp_path, monkeypatch):
+    monkeypatch.delenv("FEWTURNS_SLOT", raising=False)
+    monkeypatch.setattr(ft, "CACHE", tmp_path / "cache"); monkeypatch.setattr(ft, "SLOTS", 1)
+    (tmp_path / "p").mkdir(); p = project(tmp_path / "p", "import os\ndef test_a(): assert os.environ['FEWTURNS_SLOT']\n")
+    ft.workdir("x-")
+    # another process holds the only slot, then dies without releasing it
+    other = subprocess.Popen([sys.executable, "-c", "import fcntl, sys, time; f = open(sys.argv[1], 'a'); fcntl.flock(f, fcntl.LOCK_EX); print('held', flush=True); time.sleep(60)",
+                              str(ft.CACHE / "slot-0.lock")], stdout=subprocess.PIPE, text=True)
+    try:
+        assert other.stdout.readline() == "held\n"
+        with ThreadPoolExecutor(1) as ex:
+            run = ex.submit(ft.code, p, None, 20)
+            time.sleep(1); assert not run.done() and not list(ft.CACHE.glob("logs-*/*.log"))
+            monkeypatch.setenv("FEWTURNS_SLOT", "1")
+            with ft.slot() as waited: assert waited == 0      # nested runs never wait for their own parent
+            monkeypatch.delenv("FEWTURNS_SLOT"); other.kill()
+            assert run.result(30)[1]
+    finally: other.kill(); other.wait()
 
 
 def test_trim_keeps_errors_and_the_end():

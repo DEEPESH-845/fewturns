@@ -178,6 +178,8 @@ uv venv && uv pip install -e . pytest ruff python-pptx
 - Web pages are not checked for overlapping text. A page that keeps moving looks changed every time.
   At most 12 screens are captured per width.
 - `code` looks in the given folder and its direct children.
+- `code` shares a limit on running checks with every other `code` on the machine (a third of the cores, at
+  least 3), so parallel agents queue. `--timeout` starts when a check starts, not while it waits.
 - Blood is pre-alpha and changes often. Support was tested with 0.0.25.
 - macOS and Linux only.
 
