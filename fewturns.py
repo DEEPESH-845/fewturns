@@ -14,13 +14,18 @@ import argparse, base64, hashlib, io, json, math, os, re, select, shutil, signal
 import xml.etree.ElementTree as ET
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import urlsplit
+
+try: import fcntl
+except ImportError: fcntl = None      # Windows: no machine-wide limit
 
 __version__ = "0.1.0"
 SHEET = 1960          # API rejects >2000px images once a request holds more than 20
 MAX_FULL, MAX_THUMB = 12, 40     # most pages per look at reading size, and as thumbnails
 LOG_CHARS = 5000
+SLOTS = max(3, (os.cpu_count() or 1) // 3)     # checks running at once on this machine, over all `code` runs
 KEEP = 86400           # seconds before logs and built files are deleted
 LIVE = set()           # process groups to kill if we are killed
 CACHE = Path(tempfile.gettempdir()) / f"fewturns-{os.getuid() if hasattr(os, 'getuid') else 'user'}"
@@ -572,6 +577,28 @@ def excerpts(text, cwd, root, limit=5):
     return "\n".join(out)
 
 
+@contextmanager
+def slot():
+    """Wait for one of this machine's check slots, so agents working in parallel queue instead of thrashing.
+
+    Yields the seconds spent waiting. The kernel drops the lock if we die, so a crash cannot leak a slot."""
+    # a check that itself runs `code` already holds a slot; waiting for a second one could deadlock
+    if fcntl is None or os.environ.get("FEWTURNS_SLOT"):
+        yield 0.0; return
+    start = time.time()
+    files = [open(CACHE / f"slot-{n}.lock", "a") for n in range(SLOTS)]
+    try:
+        while True:
+            for f in files:
+                try: fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError: continue
+                yield time.time() - start
+                return
+            time.sleep(0.2)
+    finally:
+        for f in files: f.close()
+
+
 def code(path=".", only=None, timeout=600):
     root = Path(path).expanduser().resolve()
     if not root.is_dir(): raise Problem(f"not a directory: {root}")
@@ -584,19 +611,21 @@ def code(path=".", only=None, timeout=600):
     def one(i, c):
         label, cmd, cwd = c
         log = logs / (f"{i}-" + re.sub(r"\W+", "-", label) + ".log"); t = time.time()
-        try:
-            with open(log, "w") as f:
-                p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                     env={**os.environ, "CI": "1", "NO_COLOR": "1"}, start_new_session=True)
-                LIVE.add(p.pid)
-                try: status = p.wait(timeout)
-                except BaseException as e:
-                    os.killpg(p.pid, signal.SIGKILL); p.wait()
-                    if not isinstance(e, subprocess.TimeoutExpired): raise
-                    status = f"timed out after {timeout}s"
-                finally: LIVE.discard(p.pid)
-        except OSError as e: status = f"could not start: {e}"
-        return label, status, time.time() - t, log, cwd
+        with slot() as waited:
+            t += waited
+            try:
+                with open(log, "w") as f:
+                    p = subprocess.Popen(cmd, cwd=cwd, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                         env={**os.environ, "CI": "1", "NO_COLOR": "1", "FEWTURNS_SLOT": "1"}, start_new_session=True)
+                    LIVE.add(p.pid)
+                    try: status = p.wait(timeout)
+                    except BaseException as e:
+                        os.killpg(p.pid, signal.SIGKILL); p.wait()
+                        if not isinstance(e, subprocess.TimeoutExpired): raise
+                        status = f"timed out after {timeout}s"
+                    finally: LIVE.discard(p.pid)
+            except OSError as e: status = f"could not start: {e}"
+            return label, status, time.time() - t, log, cwd
     with ThreadPoolExecutor(min(3, len(checks))) as ex:
         done = list(ex.map(one, range(len(checks)), checks))
     out, failed = [], [d for d in done if d[1] != 0]
